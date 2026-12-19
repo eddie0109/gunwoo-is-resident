@@ -66,24 +66,24 @@ export function makeBunkerScene() {
   for (let i = 0; i < 5; i++) cube(gen, -8 + i * 3.4, 3, 6.1, 2, 7, 0.4, '#1d231c');
   const genLamp = cube(gen, 6, 9, 6.1, 2, 2, 0.5, '#ffd23a', '#ffb000');
   cube(gen, 10, 2, -2, 4, 3, 3, '#59616a'); cube(gen, 13, 2, -2, 3, 18, 3, '#59616a');
-  solid(-7.3, -4.4, -5.1, -2.8); spots.push({ id: 'generator', x: -6.2, z: -2.3, label: '⚡ 발전기 살펴보기' });
+  solid(-7.3, -4.4, -5.1, -2.8); spots.push({ id: 'generator', x: -6.2, z: -2.3, label: '⚡ 발전기 (연료 넣기)' });
   // 제작·수리대 (동쪽 북쪽)
   const bench = new THREE.Group(); bench.position.set(5.8, 0, -3.8); scene.add(bench);
   cube(bench, -14, 8, -6, 28, 1.5, 12, '#7a5532'); for (const [x, z] of [[-13, -5], [12, -5], [-13, 4], [12, 4]]) cube(bench, x, 0, z, 1.5, 8, 1.5, '#4d3620');
   cube(bench, -9, 9.5, -2, 5, 1, 3, '#9ca3af'); cube(bench, -2, 9.5, -3, 2, 3, 2, '#b83a2a'); cube(bench, 3, 9.5, -1, 7, 0.8, 1.2, '#7a8496'); cube(bench, 6, 9.5, -4, 2, 2, 2, '#d8c070');
-  solid(4.3, -4.5, 7.3, -3.1); spots.push({ id: 'workbench', x: 5.8, z: -2.5, label: '🛠 제작·수리대 사용하기' });
+  solid(4.3, -4.5, 7.3, -3.1); spots.push({ id: 'workbench', x: 5.8, z: -2.5, label: '🛠 제작대 (조합하기)' });
   // 침대 (서쪽 남쪽)
   const bed = new THREE.Group(); bed.position.set(-6.3, 0, 3.4); scene.add(bed);
   cube(bed, -10, 0, -6, 20, 4, 12, '#4a4f55'); cube(bed, -9.5, 4, -5.5, 19, 2, 11, '#7c8a6a'); cube(bed, -9, 6, -5, 5, 1.5, 10, '#d8d2c0');
   cube(bed, -10, 4, -6, 1, 8, 12, '#3a3f44');
-  solid(-7.3, 2.8, -5.3, 4.6); spots.push({ id: 'bed', x: -6.3, z: 2.2, label: '🛏 휴식하기 (마나 회복)' });
+  solid(-7.3, 2.8, -5.3, 4.6); spots.push({ id: 'bed', x: -6.3, z: 2.2, label: '🛏 잠자기 (다음 날로)' });
   // 지도 걸이 (동쪽 벽)
   const map = new THREE.Group(); map.position.set(ROOM.x1, 0, 1.6); map.rotation.y = -Math.PI / 2; scene.add(map);
   cube(map, -9, 10, 0, 18, 12, 0.6, '#6b4a2a'); cube(map, -8, 11, 0.6, 16, 10, 0.3, '#a8835a');
   cube(map, -1, 21, 0.9, 2, 2, 0.5, '#c0392b');
-  spots.push({ id: 'map', x: 7.0, z: 1.6, label: '🗺 지도 걸이 보기' });
+  spots.push({ id: 'map', x: 7.0, z: 1.6, label: '🗺 생존 일지 보기' });
   // 문 앞 상호작용
-  spots.push({ id: 'door', x: 0, z: -3.9, label: '🚪 벙커 문 열기' });
+  spots.push({ id: 'door', x: 0, z: -3.9, label: '🚪 벙커 문 상태 보기' });
   // 잡동사니: 선반·통·상자
   const shelf = new THREE.Group(); shelf.position.set(2.6, 0, 4.6); scene.add(shelf);
   cube(shelf, -12, 0, -3, 24, 20, 1, '#3a3f44'); for (const y of [0, 7, 14]) cube(shelf, -12, y, -3, 24, 0.8, 6, '#5a5f64');
@@ -106,7 +106,7 @@ export function makeBunkerScene() {
     list.forEach((id, i) => { const it = makeItem(id); it.position.set(2.2 + (i % 6) * 0.55, 0.02, 1.2 + Math.floor(i / 6) * 0.55); it.rotation.y = (i * 1.7) % 6.28; stash.add(it); });
     const n = Math.max(1, Math.ceil(list.length / 6));
     spots.forEach((s, k) => { if (s.id === 'stash') spots.splice(k, 1); });
-    if (list.length) spots.push({ id: 'stash', x: 2.2 + 1.4, z: 1.2 + n * 0.55 + 0.4, r: 1.6, label: `📦 저장한 아이템 보기 (${list.length}개)` });
+    if (list.length) spots.push({ id: 'stash', x: 2.2 + 1.4, z: 1.2 + n * 0.55 + 0.4, r: 1.6, label: `📦 보관함 열기 (${list.length}개)` });
   }
   function blocked(x, z, r) {
     if (x < ROOM.x0 + r || x > ROOM.x1 - r || z < ROOM.z0 + 0.45 + r || z > ROOM.z1 - r) return true;
@@ -116,10 +116,14 @@ export function makeBunkerScene() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 80);
   return {
     scene, camera, solids, spots, door, lamps, genLamp, blocked, showItems,
+    powerK: 1, flashT: 0,
+    setPower(p) { this.powerK = p <= 0 ? 0.1 : p < 15 ? (Math.random() < 0.1 ? 0.2 : 0.8) : 1; },
+    flash() { this.flashT = 1; },
     camOk: p => !(p.x < ROOM.x0 + 0.15 || p.x > ROOM.x1 - 0.15 || p.z < ROOM.z0 + 0.15 || p.z > ROOM.z1 - 0.15 || p.y > ROOM.h - 0.1 || p.y < 0.15),
     doorOpen: 0, doorY: 0,
     update(t, dt = 0.016) {
-      lamps.forEach((l, i) => { l.intensity = 9 * (Math.random() < 0.015 ? 0.3 : 1) * (0.95 + Math.sin(t * 7 + i) * 0.04); });
+      if (this.flashT > 0) this.flashT -= dt;
+      lamps.forEach((l, i) => { l.intensity = 9 * this.powerK * (1 + this.flashT * 0.8) * (Math.random() < 0.015 ? 0.3 : 1) * (0.95 + Math.sin(t * 7 + i) * 0.04); });
       // 출발하면 문이 잠깐 위로 열렸다가 다시 닫혀요
       if (this.doorOpen > 0) this.doorOpen -= dt;
       const want = this.doorOpen > 0 ? 2.3 : 0; this.doorY += (want - this.doorY) * Math.min(1, dt * 2.5);

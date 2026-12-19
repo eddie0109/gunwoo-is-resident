@@ -24,7 +24,7 @@
       <button id="btnHow">조작법</button>
     </div>
   </div>
-  <div class="ver">VERSION 3D-0.4 · PROTOTYPE · 서버 연결 전</div>
+  <div class="ver">VERSION 3D-0.5 · PROTOTYPE · 서버 연결 전</div>
 </section>
 
 <!-- 캐릭터 선택 -->
@@ -50,6 +50,7 @@
   <div id="crosshair" class="hide"></div>
   <div id="timer"><span>⏱ <b id="timerN">60</b>초</span><span class="st2">🕳 벙커에 넣은 아이템 <b id="stashN">0</b></span><button id="btnEvac">지금 대피하기</button></div>
   <div id="inv"></div>
+  <div id="bunkerBar"><span>📅 <b id="bbDay">1일차</b> <small id="bbGoal">/ 7일</small></span><span>⚡ 전력 <b id="bbPow">80%</b></span><span>🚪 문 <b id="bbDoor">100</b></span><span>🍽 식량 <b id="bbFood">0</b></span></div>
   <div id="cutUI"><div id="cutText"></div><button id="btnSkip">건너뛰기 ▶</button></div>
   <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Enter로 채팅" autocomplete="off"></div>
 </section>
@@ -71,6 +72,7 @@
     <li><kbd>Space</kbd> 점프 · <kbd>좌클릭</kbd> 휘두르기 (마나 10 소모)</li>
     <li>시작하기 → 우리 집에서 <b>60초</b> 동안 아이템을 <kbd>E</kbd>로 줍고, 마당의 벙커 해치 앞에서 <kbd>E</kbd> (또는 <kbd>Q</kbd>로 던지기)</li>
     <li>시간이 끝나면 외계인이 습격해요. 벙커에 넣은 것만 살아남아요!</li>
+    <li>벙커: 📦 보관함에서 먹고·마시고, ⚡ 발전기에 연료, 🛠 제작대에서 조합, 🛏 침대에서 자면 다음 날 — <b>7일</b> 버티기!</li>
     <li><kbd>E</kbd> 분수·벤치·파티 게시판·옷장 부스·출발 게이트와 상호작용</li>
     <li>오른쪽 파티 창에서 파티 만들기 · 코드로 참가 · 공개 파티 찾기 (최대 4명)</li>
     <li>모두 준비하면 방장이 출발 · <kbd>Enter</kbd>로 파티 채팅</li>
@@ -89,8 +91,14 @@
   <b class="h">BUNKER</b>
   <b id="sumTitle"></b>
   <div id="sumList"></div>
-  <p class="fnote">밖은 외계인에게 모두 부서졌어요. 이 아이템들로 버텨야 해요. (탐사·제작은 다음 단계)</p>
+  <p class="fnote">밖은 외계인에게 모두 부서졌어요. 이 아이템들로 버텨야 해요.</p>
+  <p id="sumNext"></p>
   <button id="sumClose" class="primary">확인</button>
+</div></div>
+<div id="bm" class="modal hide"><div class="panel">
+  <b class="h" id="bmTitle"></b>
+  <div id="bmBody"></div>
+  <button id="bmClose">닫기</button>
 </div></div>
 <div id="toast" class="hide"></div>
 

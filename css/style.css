@@ -177,3 +177,23 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bot
 #sumList{display:flex;flex-wrap:wrap;gap:6px}
 .sitem{padding:6px 9px;border:1px solid var(--line);border-radius:4px;font-size:.85rem}
 .sitem b{color:var(--lime)}
+/* ── 벙커 생존 */
+#scr-lobby:not([data-mode=bunker]) #bunkerBar{display:none}
+#bunkerBar{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:16px;padding:8px 16px;background:rgba(14,15,16,.85);border:1px solid var(--line);border-radius:6px;font-size:.88rem;white-space:nowrap}
+#bunkerBar b{color:var(--lime)}#bunkerBar small{color:var(--dim)}
+#bunkerBar .bad b{color:#ff5a4a}
+#bm .panel{width:min(520px,94vw);max-height:84vh;overflow:auto}
+#bmTitle{font-size:.95rem}
+.brow{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:4px;margin:6px 0}
+.bico{font-size:1.5rem;width:34px;text-align:center}
+.bname{flex:1;line-height:1.35}.bname b{color:var(--lime)}
+.bname small{display:block;color:var(--dim);font-size:.75rem}
+.bname small.need span{margin-right:6px}
+.need .ok{color:var(--lime)}.need .no{color:#ff7a6a}
+.brow button{padding:7px 12px;font-size:.8rem;white-space:nowrap}
+.brow button:disabled{opacity:.4;cursor:not-allowed}
+.blist{margin:6px 0;padding-left:18px;line-height:1.8;font-size:.9rem}
+.gauge2{position:relative;height:22px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#111}
+.gauge2 i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#e8c12a,#b6ff3a)}
+.gauge2 b{position:absolute;inset:0;display:grid;place-items:center;font-size:.8rem;color:#000;mix-blend-mode:normal}
+@media (max-width:820px){#bunkerBar{gap:8px;font-size:.75rem;padding:6px 8px}}

@@ -9,6 +9,7 @@ import { makeStartScene, makeSelectScene, makeLobbyScene, PLAZA } from './scenes
 import { makeHouseScene, HATCH } from './house.js';
 import { makeBunkerScene, ROOM } from './bunker.js';
 import { ITEMS } from './items.js';
+import { createSurvival } from './survival.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -273,17 +274,19 @@ $('btnSkip').onclick = () => { if (cur === 'cut') go('bunker'); };
 // ════════ 벙커 ════════
 function enterBunker() {
   moveCharsTo(BK); P.ch.root.visible = true; for (const b of bots.values()) b.ch.root.visible = true;
-  BK.showItems(HS.stashed);
+  surv.start(HS.stashed);
   P.x = 0; P.z = 1.6; P.y = 0; P.vy = 0; P.face = Math.PI; cam.yaw = 0; cam.pitch = 0.35; cam.dist = 3.6;
   for (const b of bots.values()) { [b.x, b.z] = freeSpot(); b.tx = b.x; b.tz = b.z; b.y = 0; b.wait = 1; }
   P.ct = 18; // 밖의 오염이 조금 묻었어요
   showSummary();
 }
+const surv = createSurvival({ toast, P, bunker: BK, crew: () => 1 + bots.size, onWin: () => go('lobby') });
 function showSummary() {
   const list = HS.stashed, counts = {};
   list.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
   $('sumList').innerHTML = list.length ? Object.entries(counts).map(([id, c]) => `<span class="sitem">${ITEMS[id].emoji} ${ITEMS[id].name} <b>×${c}</b></span>`).join('') : '<p class="fnote">아무것도 챙기지 못했어요. 다음엔 더 빨리 움직여 봐요!</p>';
   $('sumTitle').textContent = `벙커에 무사히 도착! 저장한 아이템 ${list.length}개`;
+  $('sumNext').innerHTML = '이제 벙커에서 <b>7일</b>을 버텨야 해요. 보관함 📦·발전기 ⚡·제작대 🛠·침대 🛏를 <kbd>E</kbd>로 써 보세요.';
   $('summary').classList.remove('hide');
 }
 $('sumClose').onclick = () => $('summary').classList.add('hide');
@@ -304,6 +307,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Space') { e.preventDefault(); jump(); }
     if (e.code === 'KeyQ' && cur === 'house') throwOne();
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $('chatIn').focus(); }
+    if (e.code === 'Escape' && !$('bm').classList.contains('hide')) { surv.close(); return; }
     if (e.code === 'Escape' && !document.pointerLockElement) toggleMenu();
   }
 });
@@ -334,7 +338,7 @@ function toggleMenu(force) { const m = $('menu'), open = force ?? m.classList.co
 $('lobbyMenu').onclick = () => toggleMenu(true);
 $('mResume').onclick = () => toggleMenu(false);
 $('mChar').onclick = () => { toggleMenu(false); go('select'); };
-$('mLobby').onclick = () => { toggleMenu(false); $('summary').classList.add('hide'); go('lobby'); };
+$('mLobby').onclick = () => { toggleMenu(false); $('summary').classList.add('hide'); surv.close(); go('lobby'); };
 $('mTitle').onclick = () => { toggleMenu(false); party.reset(); syncBots(null); party.render(); go('start'); };
 
 // 정면 부채꼴 휘두르기 (마나 10)
@@ -352,6 +356,14 @@ const FORTUNE = ['오늘은 운이 좋아요! 🍀', '동전이 퐁당! 소원�
 function interact() {
   if (cur === 'house') return houseInteract();
   const s = nearest(); if (!s) return;
+  if (cur === 'bunker') {
+    if (s.id === 'stash') return surv.openStash();
+    if (s.id === 'generator') return surv.openGenerator();
+    if (s.id === 'workbench') return surv.openCraft();
+    if (s.id === 'bed') return surv.sleep();
+    if (s.id === 'map') return surv.openMap();
+    if (s.id === 'door') return surv.door();
+  }
   if (s.id === 'bench' || s.id === 'bed') { P.resting = !P.resting; toast(P.resting ? '💤 쉬는 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
   else if (s.id === 'fountain') toast('🪙 ' + FORTUNE[Math.floor(Math.random() * FORTUNE.length)]);
   else if (s.id === 'gate') { if (party.state && !party.amLeader()) party.toggleReady(); else party.depart(); }
@@ -371,7 +383,7 @@ function updatePlay(t, dt) {
   let mx = 0, mz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fx; mz += fz; } if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fx; mz -= fz; }
   if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rx; mz += rz; } if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rx; mz -= rz; }
-  const len = Math.hypot(mx, mz), menuOpen = !$('menu').classList.contains('hide');
+  const len = Math.hypot(mx, mz), menuOpen = !$('menu').classList.contains('hide') || !$('bm').classList.contains('hide');
   P.moving = len > 0 && !menuOpen;
   if (P.moving) {
     mx /= len; mz /= len;
@@ -386,7 +398,7 @@ function updatePlay(t, dt) {
   const first = cam.dist < 1;
   if (first) P.face = cam.yaw + Math.PI;
   P.mp = Math.min(P.def.mana, P.mp + (P.def.manaRegen + (P.resting ? 15 : 0)) * dt);
-  P.ct = Math.max(0, P.ct - (cur === 'bunker' ? 1 : 4) * dt);
+  if (cur === 'bunker') surv.update(dt); else P.ct = Math.max(0, P.ct - 4 * dt);
   if (P.swing > 0) P.swing -= dt;
   if (arc && arc.visible) { arc.material.opacity -= dt * 1.6; arc.position.set(P.x, 0.06 + P.y, P.z); if (arc.material.opacity <= 0) arc.visible = false; }
   updateBots(t, dt);
@@ -432,4 +444,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__gir = { go, P, cam, scenes, party, bots, get cur() { return cur; }, setPrep(v) { prepLeft = v; } }; // 테스트·디버그용
+window.__gir = { go, P, cam, scenes, party, bots, surv, get cur() { return cur; }, setPrep(v) { prepLeft = v; } }; // 테스트·디버그용

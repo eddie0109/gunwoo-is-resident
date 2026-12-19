@@ -139,26 +139,24 @@ function buildJunchi() {
     pivots: { tail: [0, 5, -7] },
   });
 }
-// ── 건우통: 네모난 휴지통 상자 + 위에 얹은 뚜껑. 앞은 원작 CAN 그대로(눈·줄무늬), 옆·뒤는 같은 줄무늬, 뒤에는 눈이 없어요.
+// ── 건우통: 원작 CAN 그대로 — 앞에서 보면 도트와 똑같고(아래가 살짝 좁은 통·넓은 뚜껑), 앞뒤 두께는 얇게.
 function buildGtong() {
-  const G = strip(CAN), D = 3; // 몸통 앞뒤 반두께(칸)
+  const G = strip(CAN), D = 2; // 몸통 앞뒤 반두께(칸)
   return voxelModel({
-    px: 0.14, box: [-5, 5, 0, G.n, -5, 5],
+    px: 0.13, box: [-5, 5, 0, G.n, -4, 4],
     fill(x, y, z) {
-      const j = G.n - 1 - y, i = x + 5;
-      if (j === 0) return (x === -1 || x === 0) && (z === -1 || z === 0) ? PAL.K : null;         // 손잡이
-      if (j === 1) return (x >= -4 && x < 4 && z >= -D && z < D) ? PAL.S : null;                  // 뚜껑 윗단
-      if (j === 2) return (x >= -5 && x < 5 && z >= -D - 1 && z < D + 1) ? PAL.S : null;          // 뚜껑 테두리(살짝 넓게)
-      if (x < -4 || x >= 4 || z < -D || z >= D) return null;                                      // 몸통: 완전한 직육면체
-      const side = x === -4 || x === 3, back = z === -D;
-      let c = side ? G.get(5 + ((z + D) % 2 === 0 ? -2 : -1), j) : G.get(i, j);                   // 옆면도 줄무늬가 이어지게
-      if (j === 8) c = 'K';                                                                       // 바닥 테두리
-      if (c === '.' ) c = 'B';
-      if ((back || side) && (c === 'E' || c === 'P')) c = 'B';
-      return PAL[c];
+      const j = G.n - 1 - y, i = x + 5, raw = G.raw(i, j);
+      if (raw === '.') return null;                                              // 앞모습 윤곽 = 원작 그대로
+      const d = j <= 2 ? (j === 0 ? 1 : D + 1) : D;                             // 손잡이 얇게, 뚜껑은 살짝 넓게
+      if (z < -d || z >= d) return null;
+      const side = !'.'.includes(G.raw(i, j)) && (G.raw(i - 1, j) === '.' || G.raw(i + 1, j) === '.');
+      let c = G.get(i, j); if (j === 0 || j === 8) c = 'K';
+      if (j === 1) c = 'S';
+      if ((z < 0 || side) && (c === 'E' || c === 'P')) c = 'B';                 // 뒤·옆에는 눈이 없어요
+      return PAL[c] || PAL.B;
     },
     part: (x, y) => G.n - 1 - y <= 2 ? 'lid' : 'body',
-    pivots: { lid: [0, 6, -4] },
+    pivots: { lid: [0, 6, -3] },
   });
 }
 // ── 도라지 과자맨: 얼굴은 동그란 공 모양(앞에서 보면 원작 얼굴 그대로), 몸은 도톰한 과자. 뒤통수에는 얼굴이 없어요.

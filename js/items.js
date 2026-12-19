@@ -14,9 +14,16 @@ export const ITEMS = {
   blanket: { name: '담요',     emoji: '🧣', build: g => { cube(g, -2.5, 0, -2, 5, 1.4, 4, '#9b59b6'); cube(g, -2.5, 1.4, -2, 5, 0.3, 1, '#c39bd3'); } },
   gas:     { name: '가스통',   emoji: '🛢️', build: g => { cube(g, -1.4, 0, -1.4, 2.8, 4, 2.8, '#e67e22'); cube(g, -0.5, 4, -0.5, 1, 0.8, 1, '#7f8c8d'); } },
   bread:   { name: '빵',       emoji: '🍞', build: g => { cube(g, -1.8, 0, -1, 3.6, 1.6, 2, '#e0a050'); cube(g, -1.6, 1.6, -0.8, 3.2, 0.4, 1.6, '#c57d2c'); } },
+  ration:  { name: '비상식량', emoji: '🍲', build: g => { cube(g, -2, 0, -1.5, 4, 2.4, 3, '#3e5a3a'); cube(g, -2.1, 0.8, -1.6, 4.2, 0.8, 3.2, '#e8c12a'); } },
   rope:    { name: '밧줄',     emoji: '🪢', build: g => { for (let i = 0; i < 4; i++) cube(g, -1.6 + (i % 2) * 0.2, i * 0.5, -1.6, 3.2, 0.5, 3.2, i % 2 ? '#c8a46a' : '#b08a52'); } },
 };
-export const ITEM_IDS = Object.keys(ITEMS);
+export const ITEM_IDS = Object.keys(ITEMS).filter(id => id !== 'ration'); // 비상식량은 벙커에서 제작
+// 벙커에서 쓰는 효과: hp 회복, ct 오염도 변화, fuel 발전기 연료(%), food 밤마다 먹는 식량
+export const USE = {
+  can: { verb: '먹기', hp: 30, food: true }, bread: { verb: '먹기', hp: 20, food: true }, ration: { verb: '먹기', hp: 80, food: true },
+  water: { verb: '마시기', ct: -30, hp: 5 }, medkit: { verb: '치료하기', hp: 60, ct: -15 },
+  gas: { verb: '발전기에 넣기', fuel: 60 }, battery: { verb: '발전기에 넣기', fuel: 25 },
+};
 export function makeItem(id) {
   const g = new THREE.Group(); ITEMS[id].build(g); g.userData.itemId = id;
   g.scale.setScalar(1.25); return g;

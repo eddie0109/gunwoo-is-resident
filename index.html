@@ -24,7 +24,7 @@
       <button id="btnHow">조작법</button>
     </div>
   </div>
-  <div class="ver">VERSION 3D-0.3 · PROTOTYPE · 서버 연결 전</div>
+  <div class="ver">VERSION 3D-0.4 · PROTOTYPE · 서버 연결 전</div>
 </section>
 
 <!-- 캐릭터 선택 -->
@@ -37,7 +37,7 @@
 
 <!-- 로비 (분수 광장) -->
 <section id="scr-lobby" class="scr hide">
-  <header class="bar lobby-bar"><button id="lobbyMenu" title="메뉴 (Esc)">☰</button><b class="h">PLAZA · LOBBY</b><span id="roomTag" class="hint">분수 광장 · 서버 연결 전</span></header>
+  <header class="bar lobby-bar"><button id="lobbyMenu" title="메뉴 (Esc)">☰</button><b class="h" id="playTitle">PLAZA · LOBBY</b><span id="roomTag" class="hint">분수 광장 · 서버 연결 전</span></header>
   <aside id="team" class="panel"></aside>
   <div id="hud">
     <div class="gauge" id="gHp"><i></i><span>HP</span><b></b></div>
@@ -46,8 +46,11 @@
   </div>
   <div id="prompt" class="hide"></div>
   <div id="status" class="hide"></div>
-  <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 · 좌클릭 휘두르기 · E 상호작용 · Enter 채팅</div>
+  <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 · Space 점프 · E 상호작용 · Q/좌클릭 던지기(집) · Enter 채팅</div>
   <div id="crosshair" class="hide"></div>
+  <div id="timer"><span>⏱ <b id="timerN">60</b>초</span><span class="st2">🕳 벙커에 넣은 아이템 <b id="stashN">0</b></span><button id="btnEvac">지금 대피하기</button></div>
+  <div id="inv"></div>
+  <div id="cutUI"><div id="cutText"></div><button id="btnSkip">건너뛰기 ▶</button></div>
   <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Enter로 채팅" autocomplete="off"></div>
 </section>
 
@@ -56,6 +59,7 @@
   <b class="h">MENU</b>
   <button id="mResume" class="primary">계속하기</button>
   <button id="mChar">캐릭터 변경</button>
+  <button id="mLobby" class="hide">로비로 돌아가기</button>
   <button id="mTitle">시작 화면으로</button>
 </div></div>
 <div id="how" class="modal hide"><div class="panel">
@@ -64,7 +68,9 @@
     <li><kbd>W A S D</kbd> 이동 · <kbd>Shift</kbd> 달리기</li>
     <li>화면을 클릭하면 마우스로 시점 회전 · <kbd>Esc</kbd>로 풀기</li>
     <li>마우스 <kbd>휠</kbd> 줌 · 끝까지 당기면 1인칭</li>
-    <li><kbd>좌클릭</kbd> 정면 부채꼴 휘두르기 (마나 10 소모)</li>
+    <li><kbd>Space</kbd> 점프 · <kbd>좌클릭</kbd> 휘두르기 (마나 10 소모)</li>
+    <li>시작하기 → 우리 집에서 <b>60초</b> 동안 아이템을 <kbd>E</kbd>로 줍고, 마당의 벙커 해치 앞에서 <kbd>E</kbd> (또는 <kbd>Q</kbd>로 던지기)</li>
+    <li>시간이 끝나면 외계인이 습격해요. 벙커에 넣은 것만 살아남아요!</li>
     <li><kbd>E</kbd> 분수·벤치·파티 게시판·옷장 부스·출발 게이트와 상호작용</li>
     <li>오른쪽 파티 창에서 파티 만들기 · 코드로 참가 · 공개 파티 찾기 (최대 4명)</li>
     <li>모두 준비하면 방장이 출발 · <kbd>Enter</kbd>로 파티 채팅</li>
@@ -78,6 +84,13 @@
   <p class="fnote">공개된 파티 목록이에요. (서버 연결 전이라 연습용 목록)</p>
   <div id="finderList"></div>
   <div class="row2"><button id="finderRefresh">↻ 새로고침</button><button id="finderClose" class="primary">닫기</button></div>
+</div></div>
+<div id="summary" class="modal hide"><div class="panel">
+  <b class="h">BUNKER</b>
+  <b id="sumTitle"></b>
+  <div id="sumList"></div>
+  <p class="fnote">밖은 외계인에게 모두 부서졌어요. 이 아이템들로 버텨야 해요. (탐사·제작은 다음 단계)</p>
+  <button id="sumClose" class="primary">확인</button>
 </div></div>
 <div id="toast" class="hide"></div>
 

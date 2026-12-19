@@ -49,7 +49,7 @@ function strip(grid) {
   const out = grid.map(r => [...r.padEnd(w, '.')]);
   const edge = (i, j) => at(i, j) === 'K' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(i + a, j + b) === '.');
   const q = [];
-  for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) if (at(i, j) !== '.' && at(i, j) !== 'K') q.push([i, j]);
+  for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) if (!'.KEP'.includes(at(i, j))) q.push([i, j]); // 눈 색으로 외곽선을 채우면 검게 번져요
   const seen = new Set(q.map(([i, j]) => i + ',' + j));
   while (q.length) { // 몸 색에서 퍼져 나가며 외곽선 칸을 채움
     const [i, j] = q.shift();
@@ -131,46 +131,60 @@ function buildJunchi() {
       const half = Math.max(0.5, W * Math.sqrt(Math.max(0, 1 - r * r)));
       if (Math.abs(x + 0.5) > half) return null;
       if (i <= 3) return FIN;
+      if ((c === 'E' || c === 'P') && Math.abs(x + 0.5) < half - 1.2) return PAL.S; // 눈은 몸 겉면에만
+      if (c === 'K') return PAL.S;                                              // 남은 안쪽 선도 몸 색으로
       return PAL[c] || FIN;
     },
     part: (x, y, z) => z + 11 <= 3 ? 'tail' : 'body',
     pivots: { tail: [0, 5, -7] },
   });
 }
-// ── 건우통: 원통형 휴지통. 앞에서 보면 원작 CAN 그대로(눈·줄무늬), 옆·뒤로 원통을 따라 이어지고 뒤에는 눈이 없어요.
+// ── 건우통: 네모난 휴지통 상자 + 위에 얹은 뚜껑. 앞은 원작 CAN 그대로(눈·줄무늬), 옆·뒤는 같은 줄무늬, 뒤에는 눈이 없어요.
 function buildGtong() {
-  const G = strip(CAN), R = [];
-  for (let j = 0; j < G.n; j++) { let c = 0; for (let i = 0; i < G.w; i++) if (G.raw(i, j) !== '.') c++; R.push(c / 2); }
+  const G = strip(CAN), D = 3; // 몸통 앞뒤 반두께(칸)
   return voxelModel({
     px: 0.14, box: [-5, 5, 0, G.n, -5, 5],
     fill(x, y, z) {
-      const j = G.n - 1 - y, cx = x + 0.5, cz = z + 0.5;
-      if (j === 0) return (x === -1 || x === 0) && (z === -1 || z === 0) ? PAL.K : null; // 손잡이
-      if (Math.hypot(cx, cz) > R[j] + 0.2) return null;
-      let c = G.get(x + 5, j); if (c === '.') c = 'B';
-      if (cz < 0 && (c === 'E' || c === 'P')) c = 'B';
+      const j = G.n - 1 - y, i = x + 5;
+      if (j === 0) return (x === -1 || x === 0) && (z === -1 || z === 0) ? PAL.K : null;         // 손잡이
+      if (j === 1) return (x >= -4 && x < 4 && z >= -D && z < D) ? PAL.S : null;                  // 뚜껑 윗단
+      if (j === 2) return (x >= -5 && x < 5 && z >= -D - 1 && z < D + 1) ? PAL.S : null;          // 뚜껑 테두리(살짝 넓게)
+      if (x < -4 || x >= 4 || z < -D || z >= D) return null;                                      // 몸통: 완전한 직육면체
+      const side = x === -4 || x === 3, back = z === -D;
+      let c = side ? G.get(5 + ((z + D) % 2 === 0 ? -2 : -1), j) : G.get(i, j);                   // 옆면도 줄무늬가 이어지게
+      if (j === 8) c = 'K';                                                                       // 바닥 테두리
+      if (c === '.' ) c = 'B';
+      if ((back || side) && (c === 'E' || c === 'P')) c = 'B';
       return PAL[c];
     },
     part: (x, y) => G.n - 1 - y <= 2 ? 'lid' : 'body',
-    pivots: { lid: [0, 6, -5] },
+    pivots: { lid: [0, 6, -4] },
   });
 }
-// ── 도라지 과자맨: 앞은 원작 DORA 그대로, 두께는 과자처럼 도톰하게 둥글리고 뒤통수에는 얼굴이 없어요.
+// ── 도라지 과자맨: 얼굴은 동그란 공 모양(앞에서 보면 원작 얼굴 그대로), 몸은 도톰한 과자. 뒤통수에는 얼굴이 없어요.
 function buildDorag() {
-  const pal = cp('#e0562a', '#ff9a3c'), G = strip(DORA), cap = 2.6;
+  const pal = cp('#e0562a', '#ff9a3c'), G = strip(DORA), cap = 2.4;
   const empties = []; for (let j = -1; j <= G.n; j++) for (let i = -1; i <= G.w; i++) if (G.raw(i, j) === '.') empties.push([i, j]);
   const half = (i, j) => { let d = 1e9; for (const [a, b] of empties) d = Math.min(d, Math.hypot(a - i, b - j)); d -= 0.5; return d >= cap ? cap : Math.sqrt(cap * cap - (cap - d) * (cap - d)); };
   const H = []; for (let j = 0; j < G.n; j++) { H.push([]); for (let i = 0; i < G.w; i++) H[j].push(G.raw(i, j) === '.' ? 0 : Math.max(1, half(i, j))); }
+  const HC = { y: 11.4, r: 3.9 }; // 머리 공: 중심 높이·반지름(칸)
+  const dots = (x, y, z) => ((x * 73 + y * 151 + z * 37) & 15) === 3;   // 과자 알갱이
   return voxelModel({
-    px: 0.13, box: [-5, 5, 0, G.n, -3, 3],
+    px: 0.13, box: [-5, 5, 0, G.n + 1, -4, 4],
     fill(x, y, z) {
+      const cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
+      if (cy > 8.6) { // 머리
+        if (Math.hypot(cx, cy - HC.y, cz * 1.05) > HC.r) return null;
+        if (cz > 1.2) { const c = G.get(x + 5, G.n - 1 - y); if (c === 'E' || c === 'P' || c === 'A') return pal[c] || PAL[c]; }
+        return dots(x, y, z) ? pal.A : pal.C;
+      }
       const i = x + 5, j = G.n - 1 - y, c0 = G.get(i, j); if (c0 === '.') return null;
-      if (Math.abs(z + 0.5) > H[j][i]) return null;
+      if (Math.abs(cz) > H[j][i]) return null;
       let c = c0; if (z < 0 && (c === 'E' || c === 'P' || c === 'K')) c = 'C';
       return pal[c] || PAL[c];
     },
-    part(x, y) { const i = x + 5, j = G.n - 1 - y; return j >= 12 ? (i < 5 ? 'legL' : 'legR') : (j === 7 || j === 8) ? (i <= 1 ? 'armL' : i >= 8 ? 'armR' : 'body') : 'body'; },
-    pivots: { legL: [-1.5, 2, 0], legR: [1.5, 2, 0], armL: [-4, 7, 0], armR: [4, 7, 0] },
+    part(x, y) { const i = x + 5, j = G.n - 1 - y; return y + 0.5 > 8.6 ? 'head' : j >= 12 ? (i < 5 ? 'legL' : 'legR') : (j === 7 || j === 8) ? (i <= 1 ? 'armL' : i >= 8 ? 'armR' : 'body') : 'body'; },
+    pivots: { head: [0, 8.6, 0], legL: [-1.5, 2, 0], legR: [1.5, 2, 0], armL: [-4, 7, 0], armR: [4, 7, 0] },
   });
 }
 // ── 에너지원: 도트 그림을 공에 감싼 것처럼 — 어느 쪽에서 봐도 둥근 구, 앞에서 보면 원작 ORB 그대로. 떠다니며 빛나요.
@@ -233,6 +247,7 @@ function animateChar(c, t, state, k) {
     b.position.y = walk ? Math.abs(s) * 0.05 : Math.sin(t * 2) * 0.01;
     p.legL.rotation.x = walk ? s * 0.7 : 0; p.legR.rotation.x = walk ? -s * 0.7 : 0;
     p.armL.rotation.x = walk ? -s * 0.5 : 0; p.armR.rotation.x = walk ? s * 0.5 : 0;
+    p.head.rotation.z = walk ? s * 0.08 : Math.sin(t * 1.2) * 0.04; p.head.rotation.y = walk ? 0 : Math.sin(t * 0.7) * 0.15;
     if (sw) { p.armR.rotation.x = -2.4 * sw; b.rotation.x = sw * 0.15; }
   }
 }

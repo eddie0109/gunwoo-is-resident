@@ -105,18 +105,18 @@ export function createParty({ me, onChange, toast, onDepart }) {
     say('', mm.ready ? '준비 완료!' : '준비를 취소했어요', true); changed(); maybeLeaderBotDeparts();
   }
   function depart() {
-    if (!party) { toast('혼자 출발은 서버를 연결한 다음 단계에서 열려요. 지금은 파티를 만들어 보세요!'); return; }
-    if (!amLeader()) { toast('출발은 방장만 할 수 있어요'); return; }
+    if (!party) { onDepart?.(); return; } // 혼자 바로 시작
+    if (!amLeader()) { toast('시작은 방장만 할 수 있어요'); return; }
     if (!allReady()) { const w = party.members.filter(m => !m.me && !m.ready).map(m => m.nick); toast(`아직 준비 안 된 사람: ${w.join(', ')}`); return; }
-    if (countdown) { stopCountdown(); say('', '출발을 취소했어요', true); render(); return; }
+    if (countdown) { stopCountdown(); say('', '시작을 취소했어요', true); render(); return; }
     startCountdown();
   }
   function startCountdown() {
-    let n = 5; say('', `${n}초 뒤 게이트가 열려요…`, true);
+    let n = 5; say('', `${n}초 뒤 출발해요…`, true);
     countdown = setInterval(() => {
       n--; if (!party) return stopCountdown();
       if (n > 0) { say('', `${n}…`, true); render(); return; }
-      stopCountdown(); say('', '🚀 게이트가 열렸어요! (탐사 지역은 서버를 연결하는 다음 단계에서 열려요)', true);
+      stopCountdown(); say('', '🚀 출발! 모두 우리 집으로', true);
       party.members.forEach(m => { if (!m.me) m.ready = false; }); meMember().ready = false;
       changed(); onDepart?.(); botsGetReady();
     }, 1000);
@@ -161,11 +161,11 @@ export function createParty({ me, onChange, toast, onDepart }) {
       const c = me(), ch = charById(c.charId);
       el.innerHTML = `<b class="h">PARTY</b>
         <div class="slot me"><span class="dot" style="background:${ch.color}"></span><span class="nm">${esc(c.nick)} <small>(나)</small><br><small>${ch.name}</small></span><span class="st">솔로</span></div>
-        <div class="pcol"><button id="pCreate" class="primary">＋ 파티 만들기</button><button id="pFind">🔍 공개 파티 찾기</button>
+        <div class="pcol"><button id="pSolo" class="primary">▶ 혼자 시작하기</button><button id="pCreate">＋ 파티 만들기</button><button id="pFind">🔍 공개 파티 찾기</button>
         <div class="joinrow"><input id="pCode" maxlength="6" placeholder="초대 코드 6자리" autocomplete="off"><button id="pJoin">참가</button></div>
         <button id="pChar">캐릭터 변경</button></div>
         <div class="note">최대 4명. 서버 연결 전이라 다른 사람은 연습용 봇으로 들어와요.</div>`;
-      $('pCreate').onclick = create;
+      $('pCreate').onclick = create; $('pSolo').onclick = depart;
       $('pFind').onclick = () => { $('finder').classList.remove('hide'); refreshFinder(); };
       $('pJoin').onclick = () => { if (joinByCode($('pCode').value)) $('pCode').value = ''; };
       $('pCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('pJoin').click(); });
@@ -175,8 +175,8 @@ export function createParty({ me, onChange, toast, onDepart }) {
       el.innerHTML = `<b class="h">PARTY ${n} / 4</b>
         <div class="code">초대 코드 <b id="pCodeShow">${party.code}</b><button id="pCopy" title="코드 복사">복사</button>${lead ? `<button id="pOpen">${party.open ? '공개' : '비공개'}</button>` : `<span class="tag2">${party.open ? '공개' : '비공개'}</span>`}</div>
         ${party.members.map(slotHtml).join('')}${empties}
-        <div class="row">${lead ? `<button id="pGo" class="primary ${allReady() ? '' : 'dim'}">${countdown ? '출발 취소' : '출발'}</button>` : `<button id="pReady" class="${mm.ready ? '' : 'primary'}">${mm.ready ? '준비 취소' : '준비 완료'}</button>`}<button id="pChar">캐릭터</button><button id="pLeave">나가기</button></div>
-        <div class="note">${lead ? '모두 준비하면 출발할 수 있어요.' : '방장이 출발하면 함께 나가요.'} 북쪽 게이트에서 <kbd>E</kbd>로도 출발해요.</div>`;
+        <div class="row">${lead ? `<button id="pGo" class="primary ${allReady() ? '' : 'dim'}">${countdown ? '시작 취소' : '시작하기'}</button>` : `<button id="pReady" class="${mm.ready ? '' : 'primary'}">${mm.ready ? '준비 취소' : '준비 완료'}</button>`}<button id="pChar">캐릭터</button><button id="pLeave">나가기</button></div>
+        <div class="note">${lead ? '모두 준비하면 시작할 수 있어요.' : '방장이 시작하면 함께 가요.'} 북쪽 게이트에서 <kbd>E</kbd>로도 시작해요.</div>`;
       $('pCopy').onclick = () => { navigator.clipboard?.writeText(party.code).then(() => toast('초대 코드를 복사했어요: ' + party.code), () => toast('코드: ' + party.code)); };
       if (lead) { $('pGo').onclick = depart; $('pOpen').onclick = toggleOpen; } else $('pReady').onclick = toggleReady;
       $('pLeave').onclick = leave;

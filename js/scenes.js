@@ -47,7 +47,9 @@ export function makeStartScene() {
   const spot = new THREE.SpotLight(0xffb060, 40, 14, Math.PI / 5, 0.5, 1.6); spot.position.set(0, 6, 2); spot.target.position.set(0, 1, -2); spot.castShadow = true;
   spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
   const rim = new THREE.DirectionalLight(0x4ab0a0, 0.6); rim.position.set(-4, 3, 4); scene.add(rim);
-  const chars = CHARS.map((c, i) => { const ch = buildCharacter(c.id); ch.root.position.set(-2.4 + i * 1.6, 0, 0.4 + (i % 2) * 0.5); ch.root.rotation.y = (i - 1.5) * -0.12; scene.add(ch.root); return ch; });
+  const fill = new THREE.DirectionalLight(0xfff2dc, 0.9); fill.position.set(3, 2, 8); fill.target.position.set(3.5, 0.8, 0); scene.add(fill, fill.target); // 캐릭터 정면 조명
+  const SPOT = { dorag: [2.3, 0.3], gtong: [3.7, 0.4], junchi: [5.2, 0.5], energy: [6.6, -0.3] }; // 로고 오른쪽에 모여 서서 정면을 봐요
+  const chars = CHARS.map(c => { const ch = buildCharacter(c.id), [x, z] = SPOT[c.id]; ch.root.position.set(x, 0, z); ch.root.rotation.y = -x * 0.03; scene.add(ch.root); return ch; });
   // 떠다니는 먼지
   const n = 260, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 10; pos[i * 3 + 1] = Math.random() * 5; pos[i * 3 + 2] = (Math.random() - 0.5) * 6; }
@@ -63,7 +65,7 @@ export function makeStartScene() {
       d.wheel.rotation.z = Math.sin(t * 0.4) * 0.05;
       chars.forEach((c, i) => c.animate(t + i * 0.7, 'idle'));
       const p = dg.attributes.position.array; for (let i = 0; i < n; i++) { p[i * 3 + 1] -= dt * 0.08; p[i * 3] += Math.sin(t + i) * dt * 0.03; if (p[i * 3 + 1] < 0) p[i * 3 + 1] = 5; } dg.attributes.position.needsUpdate = true;
-      camera.position.set(Math.sin(t * 0.12) * 0.8, 1.7 + Math.sin(t * 0.2) * 0.1, 6.5); camera.lookAt(0, 1.3, -1);
+      camera.position.set(2.7 + Math.sin(t * 0.12) * 0.3, 1.3 + Math.sin(t * 0.2) * 0.08, 7.6); camera.lookAt(2.7, 1.05, -1);
     },
   };
 }
@@ -97,11 +99,11 @@ export function makeSelectScene() {
         s.spot.intensity += ((on ? 60 : 8) - s.spot.intensity) * 0.15;
         s.ring.material.opacity += ((on ? 0.9 : 0) - s.ring.material.opacity) * 0.15;
         const sc = on ? 1.25 : 1; s.ch.root.scale.lerp(new THREE.Vector3(sc, sc, sc), 0.15);
-        s.ch.root.rotation.y = on ? t * 0.8 : Math.sin(t * 0.6 + i) * 0.3;
+        s.ch.root.rotation.y = on ? Math.sin(t * 0.7) * 0.22 : Math.sin(t * 0.6 + i) * 0.25; // 정면(원작 모습)을 보여 주며 살짝 흔들기
         s.ch.animate(t + i, on && Math.sin(t * 1.3) > 0.6 ? 'walk' : 'idle');
       });
       const tx = slots[sel].x * 0.35;
-      camera.position.set(tx, 2.4, 6.4); camera.lookAt(tx, 0.9, 0);
+      camera.position.set(tx, 1.45, 6.6); camera.lookAt(tx, 1.0, 0); // 눈높이에서 정면으로
     },
   };
 }
@@ -169,8 +171,14 @@ export function makeLobbyScene() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 80);
   return {
     scene, camera, solids, spots, door, lamps, genLamp,
-    update(t) {
+    doorOpen: 0, doorY: 0,
+    update(t, dt = 0.016) {
       lamps.forEach((l, i) => { l.intensity = 9 * (Math.random() < 0.015 ? 0.3 : 1) * (0.95 + Math.sin(t * 7 + i) * 0.04); });
+      // 출발하면 문이 잠깐 위로 열렸다가 다시 닫혀요
+      if (this.doorOpen > 0) this.doorOpen -= dt;
+      const want = this.doorOpen > 0 ? 2.3 : 0; this.doorY += (want - this.doorY) * Math.min(1, dt * 2.5);
+      door.door.position.y = this.doorY; door.wheel.rotation.z = this.doorY * 3;
+      const open = this.doorY > 0.05; door.light.color.set(open ? 0x5dff7a : 0xff3b2f); door.lampMesh.material = mat(open ? '#5dff7a' : '#ff3b2f', open ? '#5dff7a' : '#ff3b2f');
       door.light.intensity = 1.2 + Math.max(0, Math.sin(t * 2.6)) * 1.8;
       genLamp.material.emissiveIntensity = Math.sin(t * 5) > 0 ? 1.2 : 0.2;
     },

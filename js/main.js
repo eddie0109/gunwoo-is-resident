@@ -1,8 +1,9 @@
-// GUNWOO IS RESIDENT 3D — 화면 흐름: 시작 → 캐릭터 선택 → 로비(벙커)
+// GUNWOO IS RESIDENT 3D — 화면 흐름: 시작 → 로비(벙커, 파티) ⇄ 캐릭터 선택
 // 서버·데이터베이스 없이 동작합니다. 닉네임과 마지막 캐릭터만 이 브라우저(localStorage)에 기억해요.
 import * as THREE from 'three';
 import { CHARS, charById } from './data.js';
 import { buildCharacter } from './voxel.js';
+import { createParty } from './party.js';
 import { makeStartScene, makeSelectScene, makeLobbyScene, ROOM } from './scenes.js';
 
 const $ = id => document.getElementById(id);
@@ -28,10 +29,10 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.rem
 function go(name) { // 화면 전환 (짧은 페이드)
   $('fade').classList.add('on');
   setTimeout(() => {
-    cur = name;
+    const prev = cur; cur = name;
     for (const s of ['start', 'select', 'lobby']) $('scr-' + s).classList.toggle('hide', s !== name);
     if (name === 'select') buildSelect();
-    if (name === 'lobby') enterLobby();
+    if (name === 'lobby') enterLobby(prev === 'select');
     if (name !== 'lobby' && document.pointerLockElement) document.exitPointerLock();
     $('fade').classList.remove('on');
   }, 300);
@@ -42,14 +43,14 @@ $('nick').value = store.get('gir_nick', '');
 $('btnStart').onclick = () => {
   const n = $('nick').value.trim().slice(0, 12);
   if (!n) { toast('닉네임을 입력해 주세요'); $('nick').focus(); return; }
-  store.set('gir_nick', n); go('select');
+  store.set('gir_nick', n); go('lobby');
 };
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnStart').click(); });
 $('btnHow').onclick = () => $('how').classList.remove('hide');
 $('howClose').onclick = () => $('how').classList.add('hide');
 
 // ════════ 캐릭터 선택 ════════
-let selIdx = Math.max(0, CHARS.findIndex(c => c.id === store.get('gir_char', 'dorag')));
+let selIdx = 0;
 const MAX = { hp: 250, inv: 10, dmg: 2, speed: 5.2, regen: 4 };
 function statRow(label, value, ratio, text) { return `<div class="stat"><span>${label}</span><div class="bar2"><i style="width:${Math.round(ratio * 100)}%"></i></div><b>${text ?? value}</b></div>`; }
 function renderInfo() {
@@ -62,6 +63,7 @@ function renderInfo() {
   scenes.select.setSelected(selIdx);
 }
 function buildSelect() {
+  selIdx = Math.max(0, CHARS.findIndex(c => c.id === store.get('gir_char', 'junchi')));
   const box = $('cards'); box.innerHTML = '';
   CHARS.forEach((c, i) => {
     const b = document.createElement('button'); b.className = 'card';
@@ -70,7 +72,7 @@ function buildSelect() {
   });
   renderInfo();
 }
-$('selBack').onclick = () => go('start');
+$('selBack').onclick = () => go('lobby');
 $('selGo').onclick = () => { store.set('gir_char', CHARS[selIdx].id); go('lobby'); };
 canvas.addEventListener('click', e => {
   if (cur !== 'select') return;
@@ -84,24 +86,66 @@ const L = scenes.lobby;
 const P = { x: 0, z: 1.5, face: Math.PI, ch: null, def: null, hp: 0, mp: 0, ct: 0, swing: 0, resting: false, ready: false, moving: false };
 const cam = { yaw: 0, pitch: 0.38, dist: 4.2 };
 let arc = null;
-function enterLobby() {
-  if (P.ch) L.scene.remove(P.ch.root);
-  P.def = charById(store.get('gir_char', 'dorag'));
-  P.ch = buildCharacter(P.def.id); L.scene.add(P.ch.root);
-  P.x = 0; P.z = 1.5; P.face = Math.PI; P.hp = P.def.hp; P.mp = P.def.mana; P.ct = 0; P.ready = false; P.resting = false;
-  cam.yaw = 0; cam.pitch = 0.38; cam.dist = 4.2;
-  renderTeam(); updateHud();
-  toast(P.def.name + '(으)로 벙커에 들어왔어요. 화면을 클릭하면 마우스로 시점을 돌릴 수 있어요.');
+// 머리 위 이름표 (캔버스 글자 → 스프라이트)
+function nameTag(text, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'); g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(250, g.measureText(text).width + 28);
+  g.fillStyle = 'rgba(10,11,12,.72)'; g.fillRect(128 - w / 2, 10, w, 44);
+  g.fillStyle = color; g.fillRect(128 - w / 2, 10, 5, 44);
+  g.fillStyle = '#f2f4f0'; g.fillText(text, 131, 33);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+  sp.scale.set(1.1, 0.275, 1); return sp;
 }
-function renderTeam() {
-  const nick = store.get('gir_nick', '주민');
-  $('team').innerHTML = `<b class="h">TEAM 1 / 4</b>` +
-    `<div class="slot me"><span class="dot" style="background:${P.def.color}"></span><span>${nick}<br><small style="color:var(--dim)">${P.def.name}</small></span><span class="st ${P.ready ? 'ready' : ''}">${P.ready ? '준비 완료' : '대기 중'}</span></div>` +
-    [1, 2, 3].map(() => `<div class="slot"><span class="dot" style="background:#2a2d31"></span><span>빈 자리</span><span class="st">초대 대기</span></div>`).join('') +
-    `<div class="row"><button id="btnReady" class="${P.ready ? '' : 'primary'}">${P.ready ? '준비 취소' : '준비 완료'}</button><button id="btnChar">캐릭터 변경</button></div>` +
-    `<div class="note">친구 초대(방 코드)와 탐사 출발은 서버를 연결하는 다음 단계에서 열려요.</div>`;
-  $('btnReady').onclick = () => { P.ready = !P.ready; renderTeam(); toast(P.ready ? '준비 완료! (혼자라서 출발은 다음 단계에서)' : '준비를 취소했어요'); };
-  $('btnChar').onclick = () => go('select');
+function setChar(o, charId, nick) { // o: {ch, tag} 를 캐릭터/이름에 맞게 다시 만듦
+  if (o.ch) L.scene.remove(o.ch.root);
+  o.ch = buildCharacter(charId); L.scene.add(o.ch.root);
+  const d = charById(charId); o.tag = nameTag(nick, d.color); o.tag.position.y = o.ch.height + 0.3; o.ch.root.add(o.tag);
+  o.charId = charId; o.nick = nick;
+}
+function enterLobby(keep) {
+  const id = store.get('gir_char', 'junchi'), nick = store.get('gir_nick', '주민');
+  P.def = charById(id); setChar(P, id, nick);
+  if (!keep) { P.x = 0; P.z = 1.5; P.face = Math.PI; P.ct = 0; cam.yaw = 0; cam.pitch = 0.38; cam.dist = 4.2; }
+  P.hp = P.def.hp; P.mp = Math.min(P.mp || P.def.mana, P.def.mana); P.resting = false;
+  party.refresh(); syncBots(party.state); updateHud();
+  toast(keep ? P.def.name + '(으)로 바꿨어요' : P.def.name + '(으)로 벙커에 들어왔어요. 오른쪽에서 파티를 만들어 보세요!');
+}
+// ── 파티 (연습용 봇이 로비를 돌아다녀요)
+const party = createParty({
+  me: () => ({ nick: store.get('gir_nick', '주민'), charId: store.get('gir_char', 'junchi') }),
+  toast,
+  onChange: (st, why) => { if (why === 'char') go('select'); else syncBots(st); },
+  onDepart: () => { toast('🚪 벙커 문이 열렸어요! 탐사 지역은 서버를 연결하는 다음 단계에서 열려요'); L.doorOpen = 3.5; },
+});
+const bots = new Map(); // id → {ch, tag, x, z, face, tx, tz, wait, moving}
+function freeSpot() { for (let k = 0; k < 40; k++) { const x = ROOM.x0 + 1 + Math.random() * (ROOM.x1 - ROOM.x0 - 2), z = ROOM.z0 + 1.2 + Math.random() * (ROOM.z1 - ROOM.z0 - 2); if (!blocked(x, z, 0.5)) return [x, z]; } return [0, 2]; }
+function syncBots(st) {
+  const want = new Map((st ? st.members : []).filter(m => !m.me).map(m => [m.id, m]));
+  for (const [id, b] of bots) if (!want.has(id)) { L.scene.remove(b.ch.root); bots.delete(id); }
+  for (const [id, m] of want) {
+    let b = bots.get(id);
+    if (!b) { const [x, z] = freeSpot(); b = { x, z, face: Math.random() * 6.28, tx: x, tz: z, wait: Math.random() * 2 }; bots.set(id, b); }
+    if (b.charId !== m.charId || b.nick !== m.nick) setChar(b, m.charId, m.nick);
+  }
+}
+function updateBots(t, dt) {
+  let i = 0;
+  for (const b of bots.values()) {
+    i++;
+    const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
+    b.moving = false;
+    if (b.wait > 0) b.wait -= dt;
+    else if (d < 0.15) { b.wait = 1.5 + Math.random() * 4; [b.tx, b.tz] = freeSpot(); }
+    else {
+      const sp = Math.min(d, charById(b.charId).speed * 0.55 * dt), nx = b.x + dx / d * sp, nz = b.z + dz / d * sp;
+      if (blocked(nx, nz, 0.32) || Math.hypot(nx - P.x, nz - P.z) < 0.7) { b.wait = 0.6; [b.tx, b.tz] = freeSpot(); }
+      else { b.x = nx; b.z = nz; b.moving = true; let a = Math.atan2(dx, dz) - b.face; a = Math.atan2(Math.sin(a), Math.cos(a)); b.face += a * Math.min(1, dt * 8); }
+    }
+    b.ch.root.position.set(b.x, 0, b.z); b.ch.root.rotation.y = b.face;
+    b.ch.animate(t + i * 1.7, b.moving ? 'walk' : 'idle');
+  }
 }
 function updateHud() {
   const set = (id, v, max, txt) => { $(id).querySelector('i').style.height = Math.max(0, Math.min(100, v / max * 100)) + '%'; $(id).querySelector('b').textContent = txt; };
@@ -117,10 +161,11 @@ addEventListener('keydown', e => {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { selIdx = (selIdx + 1) % CHARS.length; renderInfo(); }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') { selIdx = (selIdx + CHARS.length - 1) % CHARS.length; renderInfo(); }
     if (e.code === 'Enter') $('selGo').click();
-    if (e.code === 'Escape') go('start');
+    if (e.code === 'Escape') go('lobby');
   }
   if (cur === 'lobby') {
     if (e.code === 'KeyE') interact();
+    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $('chatIn').focus(); }
     if (e.code === 'Escape' && !document.pointerLockElement) toggleMenu();
   }
 });
@@ -150,7 +195,7 @@ function toggleMenu(force) { const m = $('menu'), open = force ?? m.classList.co
 $('lobbyMenu').onclick = () => toggleMenu(true);
 $('mResume').onclick = () => toggleMenu(false);
 $('mChar').onclick = () => { toggleMenu(false); go('select'); };
-$('mTitle').onclick = () => { toggleMenu(false); go('start'); };
+$('mTitle').onclick = () => { toggleMenu(false); party.reset(); syncBots(null); party.render(); go('start'); };
 
 // 정면 부채꼴 휘두르기 (마나 10)
 function swing() {
@@ -168,13 +213,13 @@ function nearest() { let best = null, bd = 1.4; for (const s of L.spots) { const
 function interact() {
   const s = nearest(); if (!s) return;
   if (s.id === 'bed') { P.resting = !P.resting; toast(P.resting ? '🛏 휴식 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
-  else if (s.id === 'door') toast('🔒 문이 잠겨 있어요 — 탐사 출발은 서버를 연결하는 다음 단계에서 열려요');
+  else if (s.id === 'door') { if (party.state && !party.amLeader()) party.toggleReady(); else party.depart(); }
   else if (s.id === 'generator') toast('⚡ 발전기가 겨우 돌아가고 있어요. 수리는 다음 단계에서 할 수 있어요');
   else if (s.id === 'bench') toast('🛠 제작·수리대 — 도구와 엔딩 장치 제작은 다음 단계에서 열려요');
   else if (s.id === 'map') toast('🗺 지도 걸이가 비어 있어요. 지도를 찾아 오면 탐사 구역을 고를 수 있어요');
 }
 // 이동 충돌: 원(반지름 r) vs 방 경계·가구 상자
-function blocked(x, z, r) {
+function blocked(x, z, r, self) {
   if (x < ROOM.x0 + r || x > ROOM.x1 - r || z < ROOM.z0 + 0.45 + r || z > ROOM.z1 - r) return true;
   for (const b of L.solids) { const cx = Math.max(b.x0, Math.min(x, b.x1)), cz = Math.max(b.z0, Math.min(z, b.z1)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
   return false;
@@ -189,7 +234,8 @@ function updateLobby(t, dt) {
   if (P.moving) {
     mx /= len; mz /= len;
     const sp = P.def.speed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.55 : 1) * dt, r = 0.32;
-    if (!blocked(P.x + mx * sp, P.z, r)) P.x += mx * sp; if (!blocked(P.x, P.z + mz * sp, r)) P.z += mz * sp;
+    const hitBot = (x, z) => [...bots.values()].some(b => Math.hypot(b.x - x, b.z - z) < 0.6);
+    if (!blocked(P.x + mx * sp, P.z, r) && !hitBot(P.x + mx * sp, P.z)) P.x += mx * sp; if (!blocked(P.x, P.z + mz * sp, r) && !hitBot(P.x, P.z + mz * sp)) P.z += mz * sp;
     const target = Math.atan2(mx, mz); let d = target - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 12);
     if (P.resting) { P.resting = false; toast('일어났어요'); }
   }
@@ -202,6 +248,7 @@ function updateLobby(t, dt) {
   if (P.swing > 0) P.swing -= dt;
   if (arc && arc.visible) { arc.material.opacity -= dt * 1.6; arc.position.set(P.x, 0.06, P.z); if (arc.material.opacity <= 0) arc.visible = false; }
   // 캐릭터 모션
+  updateBots(t, dt);
   const ch = P.ch; ch.root.position.set(P.x, 0, P.z); ch.root.rotation.y = P.face; ch.root.visible = !first;
   ch.animate(t, P.swing > 0 ? 'swing' : P.moving ? 'walk' : 'idle', P.swing > 0 ? 1 - P.swing / 0.38 : 0);
   // 카메라: 3인칭 궤도 (벽 밖으로 나가면 당겨옴) / 1인칭
@@ -233,4 +280,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__gir = { go, P, cam, scenes }; // 테스트·디버그용
+window.__gir = { go, P, cam, scenes, party, bots }; // 테스트·디버그용

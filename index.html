@@ -24,12 +24,12 @@
       <button id="btnHow">조작법</button>
     </div>
   </div>
-  <div class="ver">VERSION 3D-0.1 · PROTOTYPE · 서버 연결 전</div>
+  <div class="ver">VERSION 3D-0.2 · PROTOTYPE · 서버 연결 전</div>
 </section>
 
 <!-- 캐릭터 선택 -->
 <section id="scr-select" class="scr hide">
-  <header class="bar"><button id="selBack">← 뒤로</button><b class="h">SELECT RESIDENT</b><span class="hint">← → 로 고르고 Enter로 결정</span></header>
+  <header class="bar"><button id="selBack">← 로비로</button><b class="h">SELECT RESIDENT</b><span class="hint">← → 로 고르고 Enter로 결정</span></header>
   <aside id="selInfo" class="panel"></aside>
   <div id="cards"></div>
   <button id="selGo" class="primary go">이 캐릭터로 결정 →</button>
@@ -46,8 +46,9 @@
   </div>
   <div id="prompt" class="hide"></div>
   <div id="status" class="hide"></div>
-  <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 (끝까지 당기면 1인칭) · 좌클릭 휘두르기 · E 상호작용</div>
+  <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 · 좌클릭 휘두르기 · E 상호작용 · Enter 채팅</div>
   <div id="crosshair" class="hide"></div>
+  <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Enter로 채팅" autocomplete="off"></div>
 </section>
 
 <!-- 메뉴·조작법 -->
@@ -65,9 +66,17 @@
     <li>마우스 <kbd>휠</kbd> 줌 · 끝까지 당기면 1인칭</li>
     <li><kbd>좌클릭</kbd> 정면 부채꼴 휘두르기 (마나 10 소모)</li>
     <li><kbd>E</kbd> 문·발전기·제작대·침대·지도와 상호작용</li>
+    <li>오른쪽 파티 창에서 파티 만들기 · 코드로 참가 · 공개 파티 찾기 (최대 4명)</li>
+    <li>모두 준비하면 방장이 출발 · <kbd>Enter</kbd>로 파티 채팅</li>
     <li>침대에서 쉬면 마나가 빨리 차요. 에너지원은 마나가 저절로 더 빨리 차요.</li>
   </ul>
   <button id="howClose" class="primary">닫기</button>
+</div></div>
+<div id="finder" class="modal hide"><div class="panel">
+  <b class="h">PUBLIC PARTIES</b>
+  <p class="fnote">공개된 파티 목록이에요. (서버 연결 전이라 연습용 목록)</p>
+  <div id="finderList"></div>
+  <div class="row2"><button id="finderRefresh">↻ 새로고침</button><button id="finderClose" class="primary">닫기</button></div>
 </div></div>
 <div id="toast" class="hide"></div>
 

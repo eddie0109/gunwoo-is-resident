@@ -4,8 +4,8 @@
 import { CHARS, charById } from './data.js';
 
 const $ = id => document.getElementById(id);
-const BOT_NAMES = ['민준', '서연', '하준', '지우', '도윤', '하은', '건우팬', '준치러버', '통통이', '과자왕', '에너지충전', '벙커지기'];
-const BOT_LINES = ['ㅎㅇ', '준비 ㄱㄱ', '오늘은 끝까지 살아남자', '마나 아껴 써요', '문 닫히기 전에 돌아와야 함', '지도 먼저 찾자', '발전기 고치러 가요', '나 탱커할게', '오염도 조심!', 'ㅋㅋㅋ'];
+const BOT_NAMES = ['민준', '서연', '하준', '지우', '도윤', '하은', '건우팬', '준치러버', '통통이', '과자왕', '에너지충전', '광장지기'];
+const BOT_LINES = ['ㅎㅇ', '준비 ㄱㄱ', '오늘은 끝까지 살아남자', '마나 아껴 써요', '분수 예쁘다', '동전 던져 봤어?', '지도 먼저 찾자', '나 탱커할게', '오염도 조심!', 'ㅋㅋㅋ', '벚꽃 핀 거 봐'];
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const code6 = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -112,11 +112,11 @@ export function createParty({ me, onChange, toast, onDepart }) {
     startCountdown();
   }
   function startCountdown() {
-    let n = 5; say('', `${n}초 뒤 벙커 문이 열려요…`, true);
+    let n = 5; say('', `${n}초 뒤 게이트가 열려요…`, true);
     countdown = setInterval(() => {
       n--; if (!party) return stopCountdown();
       if (n > 0) { say('', `${n}…`, true); render(); return; }
-      stopCountdown(); say('', '🚪 문이 열렸어요! (탐사 지역은 서버를 연결하는 다음 단계에서 열려요)', true);
+      stopCountdown(); say('', '🚀 게이트가 열렸어요! (탐사 지역은 서버를 연결하는 다음 단계에서 열려요)', true);
       party.members.forEach(m => { if (!m.me) m.ready = false; }); meMember().ready = false;
       changed(); onDepart?.(); botsGetReady();
     }, 1000);
@@ -141,7 +141,7 @@ export function createParty({ me, onChange, toast, onDepart }) {
   function renderFinder() {
     $('finderList').innerHTML = finderList.map((p, i) => {
       const full = p.count >= 4, c = charById(p.leader.charId);
-      return `<div class="fitem"><span class="dot" style="background:${c.color}"></span><span><b>${esc(p.leader.nick)}의 벙커</b><small>방장 ${c.name} · ${p.code}</small></span><span class="cnt">${p.count}/4</span><button data-i="${i}" ${full ? 'disabled' : ''}>${full ? '가득 참' : '참가'}</button></div>`;
+      return `<div class="fitem"><span class="dot" style="background:${c.color}"></span><span><b>${esc(p.leader.nick)}의 파티</b><small>방장 ${c.name} · ${p.code}</small></span><span class="cnt">${p.count}/4</span><button data-i="${i}" ${full ? 'disabled' : ''}>${full ? '가득 참' : '참가'}</button></div>`;
     }).join('');
     $('finderList').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
       const p = finderList[+b.dataset.i]; $('finder').classList.add('hide'); joinParty(p);
@@ -176,7 +176,7 @@ export function createParty({ me, onChange, toast, onDepart }) {
         <div class="code">초대 코드 <b id="pCodeShow">${party.code}</b><button id="pCopy" title="코드 복사">복사</button>${lead ? `<button id="pOpen">${party.open ? '공개' : '비공개'}</button>` : `<span class="tag2">${party.open ? '공개' : '비공개'}</span>`}</div>
         ${party.members.map(slotHtml).join('')}${empties}
         <div class="row">${lead ? `<button id="pGo" class="primary ${allReady() ? '' : 'dim'}">${countdown ? '출발 취소' : '출발'}</button>` : `<button id="pReady" class="${mm.ready ? '' : 'primary'}">${mm.ready ? '준비 취소' : '준비 완료'}</button>`}<button id="pChar">캐릭터</button><button id="pLeave">나가기</button></div>
-        <div class="note">${lead ? '모두 준비하면 출발할 수 있어요.' : '방장이 출발하면 함께 나가요.'} 벙커 문 앞에서 <kbd>E</kbd>로도 출발해요.</div>`;
+        <div class="note">${lead ? '모두 준비하면 출발할 수 있어요.' : '방장이 출발하면 함께 나가요.'} 북쪽 게이트에서 <kbd>E</kbd>로도 출발해요.</div>`;
       $('pCopy').onclick = () => { navigator.clipboard?.writeText(party.code).then(() => toast('초대 코드를 복사했어요: ' + party.code), () => toast('코드: ' + party.code)); };
       if (lead) { $('pGo').onclick = depart; $('pOpen').onclick = toggleOpen; } else $('pReady').onclick = toggleReady;
       $('pLeave').onclick = leave;
@@ -195,6 +195,6 @@ export function createParty({ me, onChange, toast, onDepart }) {
 
   return {
     get state() { return party; }, render, refresh: changed, create, leave, depart, toggleReady, joinByCode, addBot, kick, chat,
-    amLeader, say, reset() { clearAll(); party = null; log.length = 0; },
+    amLeader, say, openFinder() { $('finder').classList.remove('hide'); refreshFinder(); }, reset() { clearAll(); party = null; log.length = 0; },
   };
 }

@@ -1,6 +1,7 @@
 // GUNWOO IS RESIDENT 3D — 복셀 캐릭터
-// 「건우대전쟁」 원본 도트 그리드(FISH·CAN·DORA·ORB)와 팔레트를 픽셀 하나하나 그대로 옮겨서,
-// 정면(+z)에서 보면 원작 스프라이트와 똑같이 보이게 만들고, 두께는 가장자리에서 안쪽으로 갈수록 둥글게 부풀렸습니다.
+// 「건우대전쟁」 원본 도트(FISH·CAN·DORA·ORB)와 팔레트로 만든 3D 모델.
+// 원작 그림이 보이는 면(준치는 옆, 나머지는 앞)은 도트 그대로, 나머지 방향(옆·위·아래·뒤)은
+// 그 도트를 몸통 모양(구·원통·쿠키·물고기)에 감싸듯 자연스럽게 이었습니다. 검은 외곽선은 3D 윤곽선으로 그려요.
 import * as THREE from 'three';
 
 export const V = 0.1; // 소품용 복셀 크기(미터)
@@ -40,93 +41,159 @@ function shade(hex, p) {
 }
 const cp = (col, acc) => ({ C: col, A: acc, D: shade(col, -0.3), H: shade(col, 0.35) });
 
-// 도트 그리드 → 복셀 모델
-// px: 도트 한 칸 크기(m), cap: 최대 반두께(칸), part(i,j): 그 칸이 속한 관절 이름, pivots: 관절 회전 중심(그리드 좌표)
-function fromGrid(grid, pal, { px, cap = 3, part = () => 'body', pivots = {}, glow = null, lift = 0 }) {
+// 도트 그리드에서 "바깥 외곽선(K)"만 걷어내고 그 자리를 가장 가까운 몸 색으로 채움.
+// (입·목처럼 안쪽에 있는 K 무늬는 남겨요. 외곽선은 3D 윤곽선이 대신 그려요.)
+function strip(grid) {
   const n = grid.length, w = Math.max(...grid.map(r => r.length));
-  const at = (i, j) => (j >= 0 && j < n && i >= 0 && i < (grid[j] || '').length) ? grid[j][i] : '.';
-  // 가장자리까지 거리(유클리드) → 둥근 두께
-  const empties = [];
-  for (let j = -1; j <= n; j++) for (let i = -1; i <= w; i++) if (at(i, j) === '.') empties.push([i, j]);
-  const inflate = (i, j) => {
-    let d = 1e9; for (const [a, b] of empties) d = Math.min(d, Math.hypot(a - i, b - j));
-    d -= 0.5; return d >= cap ? cap : Math.sqrt(cap * cap - (cap - d) * (cap - d));
-  };
-  // 검은 테두리(K)는 옆 칸만큼 두껍게 → 비스듬히 봐도 원작처럼 외곽선이 보여요
-  const H = grid.map((r, j) => [...r].map((c, i) => c === '.' ? 0 : inflate(i, j)));
-  const half = (i, j) => {
-    if (at(i, j) !== 'K') return H[j][i];
-    let m = H[j][i];
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = at(i + a, j + b); if (c !== '.' && c !== 'K') m = Math.max(m, H[j + b][i + a] + 0.15); }
-    return m;
-  };
-  const root = new THREE.Group(), parts = {};
-  const gx = i => (i - w / 2) * px, gy = j => (n - j) * px + lift;
-  const getPart = name => {
-    if (parts[name]) return parts[name];
-    const g = new THREE.Group(), pv = pivots[name];
-    if (pv) g.position.set(gx(pv[0]), gy(pv[1]), 0); // body는 원점
-    g.userData.base = g.position.clone();
-    (name === 'body' ? root : getPart('body')).add(g); parts[name] = g; return g;
-  };
-  getPart('body');
-  for (let j = 0; j < n; j++) {
-    let i = 0;
-    while (i < w) {
-      const ch = at(i, j); if (ch === '.') { i++; continue; }
-      const hz = Math.round(half(i, j) * 4) / 4, pn = part(i, j);
-      let k = i + 1; // 같은 색·같은 두께·같은 관절이면 가로로 합치기
-      while (k < w && at(k, j) === ch && part(k, j) === pn && Math.round(half(k, j) * 4) / 4 === hz) k++;
-      const g = getPart(pn), col = pal[ch] || PAL[ch] || '#888';
-      const em = glow && glow[ch];
-      const m = new THREE.Mesh(BOX, em ? mat(col, em, 0.55) : mat(col, ch === 'K' || ch === 'P' ? null : col, 0.16)); // 살짝 스스로 빛나서 원작 색이 어둠 속에서도 보여요
-      m.scale.set((k - i) * px, px, hz * 2 * px);
-      m.position.set(gx((i + k) / 2) - g.userData.base.x, gy(j + 0.5) - g.userData.base.y, 0);
-      m.castShadow = true; m.receiveShadow = true; g.add(m);
-      i = k;
+  const at = (i, j) => (j >= 0 && j < n && i >= 0 && i < w) ? (grid[j][i] || '.') : '.';
+  const out = grid.map(r => [...r.padEnd(w, '.')]);
+  const edge = (i, j) => at(i, j) === 'K' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(i + a, j + b) === '.');
+  const q = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) if (at(i, j) !== '.' && at(i, j) !== 'K') q.push([i, j]);
+  const seen = new Set(q.map(([i, j]) => i + ',' + j));
+  while (q.length) { // 몸 색에서 퍼져 나가며 외곽선 칸을 채움
+    const [i, j] = q.shift();
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = i + a, y = j + b, k = x + ',' + y;
+      if (seen.has(k) || at(x, y) !== 'K') continue;
+      seen.add(k); if (edge(x, y)) out[y][x] = out[j][i]; else continue; q.push([x, y]);
     }
   }
-  return { root, parts, height: n * px + lift, width: w * px };
+  return { n, w, get: (i, j) => (j >= 0 && j < n && i >= 0 && i < w) ? out[j][i] : '.', raw: at };
 }
 
-// ── 준치 (원본 FISH, 오른쪽을 보는 은빛 물고기). 꼬리를 살랑살랑, 걸을 땐 통통 튀어요.
+// ── 복셀 덩어리 → 메시 (부위별로 나눠 관절 애니메이션) + 뒤집힌 외곽선 껍질
+const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function voxelModel({ px, box: [x0, x1, y0, y1, z0, z1], fill, part = () => 'body', pivots = {}, lift = 0, outline = 0.3, emissive = null, ei = 0.4 }) {
+  const occ = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
+  for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) {
+    const c = fill(x, y, z); if (c) occ.set(key(x, y, z), { c, p: part(x, y, z) });
+  }
+  const byPart = new Map();
+  for (const [k, v] of occ) { if (!byPart.has(v.p)) byPart.set(v.p, []); byPart.get(v.p).push([...k.split(',').map(Number), v.c]); }
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.78, metalness: 0.02, emissive: emissive ? new THREE.Color(emissive) : new THREE.Color(0), emissiveIntensity: emissive ? ei : 0 });
+  const hullMat = new THREE.MeshBasicMaterial({ color: PAL.K, side: THREE.BackSide });
+  const root = new THREE.Group(), parts = {}, col = new THREE.Color();
+  const names = [...byPart.keys()].sort((a, b) => (a === 'body' ? -1 : b === 'body' ? 1 : 0));
+  if (!names.includes('body')) names.unshift('body');
+  for (const name of names) {
+    const g = new THREE.Group(), pv = pivots[name] || [0, 0, 0];
+    if (name !== 'body') { g.position.set(pv[0] * px, pv[1] * px + lift, pv[2] * px); parts.body.add(g); } else root.add(g);
+    g.userData.base = g.position.clone(); parts[name] = g;
+    const vox = byPart.get(name) || []; if (!vox.length) continue;
+    const pos = [], cols = [], hv = new Map(), hidx = [];
+    const ox = name === 'body' ? 0 : pv[0], oy = name === 'body' ? 0 : pv[1], oz = name === 'body' ? 0 : pv[2];
+    for (const [x, y, z, c] of vox) {
+      col.setStyle(c);
+      for (const d of DIRS) {
+        const nb = occ.get(key(x + d[0], y + d[1], z + d[2]));
+        if (nb && nb.p === name) continue; // 같은 부위끼리 맞닿은 면은 생략
+        const a = d.findIndex(v => v !== 0), u = (a + 1) % 3, v = (a + 2) % 3, base = [x, y, z]; if (d[a] > 0) base[a] += 1;
+        let cs = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([du, dv]) => { const p = base.slice(); p[u] += du; p[v] += dv; return p; });
+        const e1 = [0, 1, 2].map(i => cs[1][i] - cs[0][i]), e2 = [0, 1, 2].map(i => cs[2][i] - cs[0][i]);
+        const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0];
+        if (nx * d[0] + ny * d[1] + nz * d[2] < 0) cs = cs.reverse();
+        for (const t of [0, 1, 2, 0, 2, 3]) { const p = cs[t]; pos.push((p[0] - ox) * px, (p[1] - oy) * px + (name === 'body' ? lift : 0), (p[2] - oz) * px); cols.push(col.r, col.g, col.b); }
+        const ids = cs.map(p => { const k = p.join(','); if (!hv.has(k)) hv.set(k, { p, n: [0, 0, 0], i: hv.size }); const h = hv.get(k); h.n[0] += d[0]; h.n[1] += d[1]; h.n[2] += d[2]; return h.i; });
+        hidx.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
+    if (outline > 0) { // 꼭짓점을 바깥 방향으로 조금 밀어낸 검은 껍질(뒷면만 그림) = 만화 같은 외곽선
+      const hp = new Float32Array(hv.size * 3);
+      for (const h of hv.values()) {
+        const l = Math.hypot(...h.n) || 1;
+        hp[h.i * 3] = (h.p[0] + h.n[0] / l * outline - ox) * px; hp[h.i * 3 + 1] = (h.p[1] + h.n[1] / l * outline - oy) * px + (name === 'body' ? lift : 0); hp[h.i * 3 + 2] = (h.p[2] + h.n[2] / l * outline - oz) * px;
+      }
+      const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3)); hg.setIndex(hidx);
+      g.add(new THREE.Mesh(hg, hullMat));
+    }
+  }
+  let ymax = 0; for (const k of occ.keys()) ymax = Math.max(ymax, +k.split(',')[1] + 1);
+  return { root, parts, height: ymax * px + lift };
+}
+
+// ── 준치: 원작 FISH는 옆모습 → 옆에서 보면 원작 그대로, 위·앞·뒤로는 둥근 물고기 몸통으로 이어져요. 앞(+z)이 머리.
 function buildJunchi() {
-  const c = fromGrid(FISH, {}, {
-    px: 0.075, cap: 3.2,
-    part: (i) => i <= 3 ? 'tail' : 'body',
-    pivots: { tail: [4, 5] },
+  const G = strip(FISH), FIN = '#43617c';
+  const ext = []; // 열마다 몸 위·아래 끝
+  for (let i = 0; i < G.w; i++) { let t = -1, b = -1; for (let j = 0; j < G.n; j++) if (G.raw(i, j) !== '.') { if (t < 0) t = j; b = j; } ext.push([t, b]); }
+  return voxelModel({
+    px: 0.085, box: [-4, 4, 0, G.n, -11, 11],
+    fill(x, y, z) {
+      const i = z + 11, j = G.n - 1 - y; if (i < 0 || i >= G.w) return null;
+      const c = G.get(i, j); if (c === '.') return null;
+      const [t, b] = ext[i], yc = (t + b) / 2, hh = (b - t) / 2 + 0.5;
+      const W = i <= 3 ? 0.5 : Math.min(3.4, hh * 0.78), r = Math.abs(j - yc) / (hh + 0.4);
+      const half = Math.max(0.5, W * Math.sqrt(Math.max(0, 1 - r * r)));
+      if (Math.abs(x + 0.5) > half) return null;
+      if (i <= 3) return FIN;
+      return PAL[c] || FIN;
+    },
+    part: (x, y, z) => z + 11 <= 3 ? 'tail' : 'body',
+    pivots: { tail: [0, 5, -7] },
   });
-  return c;
 }
-// ── 건우통 (원본 CAN). 뚜껑이 들썩이고 뒤뚱뒤뚱 걸어요.
+// ── 건우통: 원통형 휴지통. 앞에서 보면 원작 CAN 그대로(눈·줄무늬), 옆·뒤로 원통을 따라 이어지고 뒤에는 눈이 없어요.
 function buildGtong() {
-  return fromGrid(CAN, {}, {
-    px: 0.14, cap: 3.6,
-    part: (i, j) => j <= 2 ? 'lid' : 'body',
-    pivots: { lid: [9, 3] },
+  const G = strip(CAN), R = [];
+  for (let j = 0; j < G.n; j++) { let c = 0; for (let i = 0; i < G.w; i++) if (G.raw(i, j) !== '.') c++; R.push(c / 2); }
+  return voxelModel({
+    px: 0.14, box: [-5, 5, 0, G.n, -5, 5],
+    fill(x, y, z) {
+      const j = G.n - 1 - y, cx = x + 0.5, cz = z + 0.5;
+      if (j === 0) return (x === -1 || x === 0) && (z === -1 || z === 0) ? PAL.K : null; // 손잡이
+      if (Math.hypot(cx, cz) > R[j] + 0.2) return null;
+      let c = G.get(x + 5, j); if (c === '.') c = 'B';
+      if (cz < 0 && (c === 'E' || c === 'P')) c = 'B';
+      return PAL[c];
+    },
+    part: (x, y) => G.n - 1 - y <= 2 ? 'lid' : 'body',
+    pivots: { lid: [0, 6, -5] },
   });
 }
-// ── 도라지 과자맨 (원본 DORA, 색 #e0562a / #ff9a3c). 팔다리를 흔들며 걸어요.
+// ── 도라지 과자맨: 앞은 원작 DORA 그대로, 두께는 과자처럼 도톰하게 둥글리고 뒤통수에는 얼굴이 없어요.
 function buildDorag() {
-  return fromGrid(DORA, cp('#e0562a', '#ff9a3c'), {
-    px: 0.13, cap: 2.6,
-    part: (i, j) => j >= 12 ? (i < 5 ? 'legL' : 'legR') : (j === 7 || j === 8) ? (i <= 1 ? 'armL' : i >= 8 ? 'armR' : 'body') : 'body',
-    pivots: { legL: [3.5, 12], legR: [6.5, 12], armL: [1, 7], armR: [9, 7] },
+  const pal = cp('#e0562a', '#ff9a3c'), G = strip(DORA), cap = 2.6;
+  const empties = []; for (let j = -1; j <= G.n; j++) for (let i = -1; i <= G.w; i++) if (G.raw(i, j) === '.') empties.push([i, j]);
+  const half = (i, j) => { let d = 1e9; for (const [a, b] of empties) d = Math.min(d, Math.hypot(a - i, b - j)); d -= 0.5; return d >= cap ? cap : Math.sqrt(cap * cap - (cap - d) * (cap - d)); };
+  const H = []; for (let j = 0; j < G.n; j++) { H.push([]); for (let i = 0; i < G.w; i++) H[j].push(G.raw(i, j) === '.' ? 0 : Math.max(1, half(i, j))); }
+  return voxelModel({
+    px: 0.13, box: [-5, 5, 0, G.n, -3, 3],
+    fill(x, y, z) {
+      const i = x + 5, j = G.n - 1 - y, c0 = G.get(i, j); if (c0 === '.') return null;
+      if (Math.abs(z + 0.5) > H[j][i]) return null;
+      let c = c0; if (z < 0 && (c === 'E' || c === 'P' || c === 'K')) c = 'C';
+      return pal[c] || PAL[c];
+    },
+    part(x, y) { const i = x + 5, j = G.n - 1 - y; return j >= 12 ? (i < 5 ? 'legL' : 'legR') : (j === 7 || j === 8) ? (i <= 1 ? 'armL' : i >= 8 ? 'armR' : 'body') : 'body'; },
+    pivots: { legL: [-1.5, 2, 0], legR: [1.5, 2, 0], armL: [-4, 7, 0], armR: [4, 7, 0] },
   });
 }
-// ── 에너지원 (원본 ORB, 색 #46a8ff / #d5f0ff, 빛남·공중 부양)
+// ── 에너지원: 도트 그림을 공에 감싼 것처럼 — 어느 쪽에서 봐도 둥근 구, 앞에서 보면 원작 ORB 그대로. 떠다니며 빛나요.
 function buildEnergy() {
-  const c = fromGrid(ORB, cp('#46a8ff', '#d5f0ff'), {
-    px: 0.11, cap: 5.5, lift: 0.35,
-    glow: { C: '#1d6fd6', A: '#bfe6ff', H: '#7fc4ff' },
+  const pal = cp('#46a8ff', '#d5f0ff'), G = strip(ORB), lift = 0.32;
+  const c = voxelModel({
+    px: 0.11, box: [-6, 6, 0, 12, -6, 6], lift, emissive: '#2f8fff', ei: 0.45,
+    fill(x, y, z) {
+      const cx = x + 0.5, cy = y + 0.5 - 6, cz = z + 0.5;
+      if (Math.hypot(cx, cy, cz) > 6) return null;
+      let k = G.get(x + 6, 11 - y); if (k === '.') k = 'C';
+      if (cz < 0 && k === 'A') k = cy > 2 ? 'H' : 'C'; // 뒤쪽: 하이라이트 대신 위는 밝게
+      if (cy < -3.2) k = 'D';                         // 아랫부분은 살짝 어둡게
+      return pal[k] || pal.C;
+    },
   });
-  const body = c.parts.body, cy = 0.35 + 6 * 0.11;
+  const body = c.parts.body, cy = lift + 6 * 0.11;
   const orbit = new THREE.Group(); orbit.position.y = cy; body.add(orbit);
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2, m = new THREE.Mesh(BOX, mat('#d5f0ff', '#9fd8ff'));
-    m.scale.setScalar(0.08); m.position.set(Math.cos(a) * 0.9, (i % 2 ? 0.1 : -0.1), Math.sin(a) * 0.9); orbit.add(m);
+    m.scale.setScalar(0.08); m.position.set(Math.cos(a) * 0.95, (i % 2 ? 0.1 : -0.1), Math.sin(a) * 0.95); orbit.add(m);
   }
-  const light = new THREE.PointLight(0x46a8ff, 1.6, 4.5, 2); light.position.y = cy; body.add(light);
+  const light = new THREE.PointLight(0x46a8ff, 1.2, 4, 2); light.position.y = cy; body.add(light);
   c.parts.orbit = orbit; c.parts.light = light; c.float = true;
   return c;
 }
@@ -145,27 +212,27 @@ function animateChar(c, t, state, k) {
   const ph = t * (walk ? 10 : 2.2), s = Math.sin(ph);
   b.position.set(0, 0, 0); b.rotation.set(0, 0, 0);
   if (c.id === 'junchi') {
-    b.position.y = walk ? Math.abs(s) * 0.12 : Math.sin(t * 2) * 0.015;
-    b.rotation.z = walk ? Math.cos(ph) * 0.08 : 0;
+    b.position.y = walk ? Math.abs(s) * 0.14 : Math.sin(t * 2) * 0.02;
+    b.rotation.x = walk ? -Math.cos(ph) * 0.12 : 0;
     p.tail.rotation.y = Math.sin(t * (walk ? 14 : 4)) * (walk ? 0.6 : 0.3);
-    b.position.z = sw * 0.25; b.rotation.x = -sw * 0.3;
+    b.position.z = sw * 0.3; b.rotation.x += sw * 0.25;
   } else if (c.id === 'gtong') {
     b.rotation.z = walk ? s * 0.1 : Math.sin(t * 1.6) * 0.02;
     b.position.y = walk ? Math.abs(s) * 0.05 : 0;
-    const lid = p.lid; lid.position.y = lid.userData.base.y + (walk ? Math.max(0, s) * 0.06 : 0) + sw * 0.15;
-    lid.rotation.z = -((walk ? Math.max(0, s) * 0.25 : 0) + sw * 0.7);
-    b.rotation.x = sw * 0.25;
+    const lid = p.lid; lid.position.y = lid.userData.base.y + (walk ? Math.max(0, s) * 0.05 : 0);
+    lid.rotation.x = -((walk ? Math.max(0, s) * 0.25 : 0) + sw * 0.9); // 뒤쪽 경첩으로 뚜껑이 열려요
+    b.rotation.x = sw * 0.2;
   } else if (c.id === 'energy') {
     b.position.y = Math.sin(t * 2.4) * 0.08 + (walk ? 0.05 : 0);
     b.rotation.x = walk ? 0.12 : 0;
+    b.rotation.y = walk ? 0 : Math.sin(t * 0.8) * 0.15;
     p.orbit.rotation.y = t * (walk ? 4 : 1.8);
     b.scale.setScalar(1 + Math.sin(t * 4) * 0.03 + sw * 0.22);
-    p.light.intensity = 1.4 + Math.sin(t * 5) * 0.3 + sw * 2.5;
+    p.light.intensity = 1.0 + Math.sin(t * 5) * 0.25 + sw * 2.5;
   } else {
     b.position.y = walk ? Math.abs(s) * 0.05 : Math.sin(t * 2) * 0.01;
     p.legL.rotation.x = walk ? s * 0.7 : 0; p.legR.rotation.x = walk ? -s * 0.7 : 0;
-    p.armL.rotation.x = walk ? -s * 0.4 : 0; p.armR.rotation.x = walk ? s * 0.4 : 0;
-    p.armR.rotation.z = 0;
+    p.armL.rotation.x = walk ? -s * 0.5 : 0; p.armR.rotation.x = walk ? s * 0.5 : 0;
     if (sw) { p.armR.rotation.x = -2.4 * sw; b.rotation.x = sw * 0.15; }
   }
 }

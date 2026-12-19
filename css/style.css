@@ -27,12 +27,12 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bot
 #fade.on{opacity:1}
 
 /* 시작 화면 */
-#scr-start{display:flex;align-items:center;justify-content:flex-start;padding:0 7vw;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 70%)}
+#scr-start{display:flex;align-items:center;justify-content:flex-start;padding:0 7vw;background:linear-gradient(90deg,rgba(10,18,30,.86),rgba(10,18,30,.55) 38%,rgba(10,18,30,0) 62%)}
 .start-box{max-width:440px}
 .tag{font-size:.72rem;letter-spacing:.35em;color:var(--dim);margin-bottom:10px}
 .logo{margin:0 0 12px;font-size:clamp(34px,6vw,64px);line-height:1.02;letter-spacing:.14em;font-weight:900;text-shadow:0 0 24px rgba(182,255,58,.18)}
 .logo{background:linear-gradient(180deg,#fff,#cfd3d6);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--dim);margin:0 0 20px;line-height:1.5}
+.sub{color:#d6dde4;margin:0 0 20px;line-height:1.5}
 .nick{display:flex;flex-direction:column;gap:6px;font-size:.78rem;letter-spacing:.2em;color:var(--dim);margin-bottom:14px}
 .nick input{font-size:1rem;letter-spacing:normal;width:100%}
 .col{display:flex;flex-direction:column;gap:8px}

@@ -1,10 +1,10 @@
-// GUNWOO IS RESIDENT 3D — 화면 흐름: 시작 → 로비(벙커, 파티) ⇄ 캐릭터 선택
+// GUNWOO IS RESIDENT 3D — 화면 흐름: 시작 → 로비(분수 광장, 파티) ⇄ 캐릭터 선택
 // 서버·데이터베이스 없이 동작합니다. 닉네임과 마지막 캐릭터만 이 브라우저(localStorage)에 기억해요.
 import * as THREE from 'three';
 import { CHARS, charById } from './data.js';
 import { buildCharacter } from './voxel.js';
 import { createParty } from './party.js';
-import { makeStartScene, makeSelectScene, makeLobbyScene, ROOM } from './scenes.js';
+import { makeStartScene, makeSelectScene, makeLobbyScene, PLAZA } from './scenes.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -74,14 +74,18 @@ function buildSelect() {
 }
 $('selBack').onclick = () => go('lobby');
 $('selGo').onclick = () => { store.set('gir_char', CHARS[selIdx].id); go('lobby'); };
+let selDrag = null, selMoved = 0;
+canvas.addEventListener('pointerdown', e => { if (cur === 'select') { selDrag = e.clientX; selMoved = 0; } });
+addEventListener('pointermove', e => { if (cur === 'select' && selDrag !== null) { scenes.select.spin((e.clientX - selDrag) * 0.012); selMoved += Math.abs(e.clientX - selDrag); selDrag = e.clientX; } });
+addEventListener('pointerup', () => { selDrag = null; });
 canvas.addEventListener('click', e => {
-  if (cur !== 'select') return;
+  if (cur !== 'select' || selMoved > 6) return;
   const r = canvas.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   const rc = new THREE.Raycaster(); rc.setFromCamera(m, scenes.select.camera);
   const i = scenes.select.pick(rc.ray); if (i >= 0) { selIdx = i; renderInfo(); }
 });
 
-// ════════ 로비 (벙커) ════════
+// ════════ 로비 (분수 광장) ════════
 const L = scenes.lobby;
 const P = { x: 0, z: 1.5, face: Math.PI, ch: null, def: null, hp: 0, mp: 0, ct: 0, swing: 0, resting: false, ready: false, moving: false };
 const cam = { yaw: 0, pitch: 0.38, dist: 4.2 };
@@ -107,20 +111,20 @@ function setChar(o, charId, nick) { // o: {ch, tag} 를 캐릭터/이름에 맞�
 function enterLobby(keep) {
   const id = store.get('gir_char', 'junchi'), nick = store.get('gir_nick', '주민');
   P.def = charById(id); setChar(P, id, nick);
-  if (!keep) { P.x = 0; P.z = 1.5; P.face = Math.PI; P.ct = 0; cam.yaw = 0; cam.pitch = 0.38; cam.dist = 4.2; }
+  if (!keep) { P.x = 0; P.z = 7; P.face = Math.PI; P.ct = 0; cam.yaw = 0; cam.pitch = 0.38; cam.dist = 4.2; }
   P.hp = P.def.hp; P.mp = Math.min(P.mp || P.def.mana, P.def.mana); P.resting = false;
   party.refresh(); syncBots(party.state); updateHud();
-  toast(keep ? P.def.name + '(으)로 바꿨어요' : P.def.name + '(으)로 벙커에 들어왔어요. 오른쪽에서 파티를 만들어 보세요!');
+  toast(keep ? P.def.name + '(으)로 바꿨어요' : P.def.name + '(으)로 광장에 왔어요! 오른쪽에서 파티를 만들어 보세요');
 }
 // ── 파티 (연습용 봇이 로비를 돌아다녀요)
 const party = createParty({
   me: () => ({ nick: store.get('gir_nick', '주민'), charId: store.get('gir_char', 'junchi') }),
   toast,
   onChange: (st, why) => { if (why === 'char') go('select'); else syncBots(st); },
-  onDepart: () => { toast('🚪 벙커 문이 열렸어요! 탐사 지역은 서버를 연결하는 다음 단계에서 열려요'); L.doorOpen = 3.5; },
+  onDepart: () => { toast('🚀 게이트가 열렸어요! 탐사 지역은 서버를 연결하는 다음 단계에서 열려요'); L.openGate(3.5); },
 });
 const bots = new Map(); // id → {ch, tag, x, z, face, tx, tz, wait, moving}
-function freeSpot() { for (let k = 0; k < 40; k++) { const x = ROOM.x0 + 1 + Math.random() * (ROOM.x1 - ROOM.x0 - 2), z = ROOM.z0 + 1.2 + Math.random() * (ROOM.z1 - ROOM.z0 - 2); if (!blocked(x, z, 0.5)) return [x, z]; } return [0, 2]; }
+function freeSpot() { for (let k = 0; k < 40; k++) { const a = Math.random() * Math.PI * 2, d = 3.6 + Math.random() * (PLAZA.r - 5), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!blocked(x, z, 0.6)) return [x, z]; } return [0, 6]; }
 function syncBots(st) {
   const want = new Map((st ? st.members : []).filter(m => !m.me).map(m => [m.id, m]));
   for (const [id, b] of bots) if (!want.has(id)) { L.scene.remove(b.ch.root); bots.delete(id); }
@@ -183,7 +187,7 @@ addEventListener('mousemove', e => {
   if (cur !== 'lobby') return;
   if (document.pointerLockElement === canvas || dragging) { cam.yaw -= e.movementX * 0.0032; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + e.movementY * 0.0028)); }
 });
-canvas.addEventListener('wheel', e => { if (cur !== 'lobby') return; e.preventDefault(); cam.dist = Math.max(0, Math.min(9, cam.dist + Math.sign(e.deltaY) * 0.45)); }, { passive: false });
+canvas.addEventListener('wheel', e => { if (cur !== 'lobby') return; e.preventDefault(); cam.dist = Math.max(0, Math.min(12, cam.dist + Math.sign(e.deltaY) * 0.45)); }, { passive: false });
 // 터치: 한 손가락 드래그로 시점 회전 (모바일 조작은 다음 단계)
 let tp = null;
 canvas.addEventListener('touchstart', e => { if (cur === 'lobby') tp = e.touches[0]; }, { passive: true });
@@ -209,21 +213,17 @@ function swing() {
   arc.visible = true; arc.position.set(P.x, 0.06, P.z); arc.rotation.z = P.face - Math.PI / 2; arc.material.opacity = 0.55;
 }
 // 상호작용 (E)
-function nearest() { let best = null, bd = 1.4; for (const s of L.spots) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < bd) { bd = d; best = s; } } return best; }
+function nearest() { let best = null, bd = 1e9; for (const s of L.spots) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < (s.r || 1.4) && d < bd) { bd = d; best = s; } } return best; }
+const FORTUNE = ['오늘은 운이 좋아요! 🍀', '동전이 퐁당! 소원이 이루어질지도…', '분수 요정이 웃었어요 ✨', '파티원과 함께라면 끝까지 갈 수 있어요', '마나를 아껴 쓰면 좋은 일이 생겨요', '준치가 행운을 빌어 줬어요 🐟'];
 function interact() {
   const s = nearest(); if (!s) return;
-  if (s.id === 'bed') { P.resting = !P.resting; toast(P.resting ? '🛏 휴식 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
-  else if (s.id === 'door') { if (party.state && !party.amLeader()) party.toggleReady(); else party.depart(); }
-  else if (s.id === 'generator') toast('⚡ 발전기가 겨우 돌아가고 있어요. 수리는 다음 단계에서 할 수 있어요');
-  else if (s.id === 'bench') toast('🛠 제작·수리대 — 도구와 엔딩 장치 제작은 다음 단계에서 열려요');
-  else if (s.id === 'map') toast('🗺 지도 걸이가 비어 있어요. 지도를 찾아 오면 탐사 구역을 고를 수 있어요');
+  if (s.id === 'bench') { P.resting = !P.resting; toast(P.resting ? '🪑 벤치에서 쉬는 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
+  else if (s.id === 'fountain') toast('🪙 ' + FORTUNE[Math.floor(Math.random() * FORTUNE.length)]);
+  else if (s.id === 'gate') { if (party.state && !party.amLeader()) party.toggleReady(); else party.depart(); }
+  else if (s.id === 'board') party.openFinder();
+  else if (s.id === 'booth') go('select');
 }
-// 이동 충돌: 원(반지름 r) vs 방 경계·가구 상자
-function blocked(x, z, r, self) {
-  if (x < ROOM.x0 + r || x > ROOM.x1 - r || z < ROOM.z0 + 0.45 + r || z > ROOM.z1 - r) return true;
-  for (const b of L.solids) { const cx = Math.max(b.x0, Math.min(x, b.x1)), cz = Math.max(b.z0, Math.min(z, b.z1)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
-  return false;
-}
+const blocked = (x, z, r) => L.blocked(x, z, r);
 function updateLobby(t, dt) {
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
   let mx = 0, mz = 0;
@@ -244,7 +244,7 @@ function updateLobby(t, dt) {
   if (first) P.face = cam.yaw + Math.PI;
   // 마나: 시간 자동 회복(캐릭터별) + 휴식(초당 15)
   P.mp = Math.min(P.def.mana, P.mp + (P.def.manaRegen + (P.resting ? 15 : 0)) * dt);
-  P.ct = Math.max(0, P.ct - 4 * dt); // 벙커 안에서는 오염도가 줄어듦
+  P.ct = Math.max(0, P.ct - 4 * dt); // 로비(광장)에서는 오염도가 줄어듦
   if (P.swing > 0) P.swing -= dt;
   if (arc && arc.visible) { arc.material.opacity -= dt * 1.6; arc.position.set(P.x, 0.06, P.z); if (arc.material.opacity <= 0) arc.visible = false; }
   // 캐릭터 모션
@@ -259,14 +259,14 @@ function updateLobby(t, dt) {
   } else {
     let d = cam.dist; const off = () => new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch) * d, Math.sin(cam.pitch) * d + 0.3, Math.cos(cam.yaw) * Math.cos(cam.pitch) * d);
     let p = head.clone().add(off());
-    for (let k = 0; k < 20 && (p.x < ROOM.x0 + 0.15 || p.x > ROOM.x1 - 0.15 || p.z < ROOM.z0 + 0.15 || p.z > ROOM.z1 - 0.15 || p.y > ROOM.h - 0.1 || p.y < 0.15); k++) { d *= 0.85; p = head.clone().add(off()); }
+    for (let k = 0; k < 20 && (p.y < 0.2 || Math.hypot(p.x, p.z) < 3.0 && p.y < 3.2); k++) { d *= 0.85; p = head.clone().add(off()); } // 땅·분수 속으로 안 들어가게
     camera.position.copy(p); camera.lookAt(head);
   }
   $('crosshair').classList.toggle('hide', !(first && document.pointerLockElement === canvas));
   // 상호작용 안내
   const s = nearest();
   $('prompt').classList.toggle('hide', !s); if (s) $('prompt').innerHTML = `<kbd>E</kbd> ${s.label}`;
-  $('status').classList.toggle('hide', !P.resting); if (P.resting) $('status').textContent = '🛏 휴식 중 — 마나 회복 +' + (P.def.manaRegen + 15) + '/초';
+  $('status').classList.toggle('hide', !P.resting); if (P.resting) $('status').textContent = '🪑 휴식 중 — 마나 회복 +' + (P.def.manaRegen + 15) + '/초';
   updateHud();
 }
 

@@ -14,7 +14,7 @@ const RECIPES = [
 const RADIO = ['…치직… 북쪽 숲에 외계인 둥지가… 치직…', '…생존자 여러분, 7일만 버티면 구조대가… 치직…', '…밤에는 문을 단단히… 치직…', '…오염된 물은 마시지 마세요… 치직…'];
 
 export function createSurvival({ toast, P, bunker, crew, onWin }) {
-  const S = { day: 1, power: 80, door: 100, stash: [], crafted: {}, over: false };
+  const S = { day: 1, power: 80, door: 100, stash: [], crafted: {}, over: false, explored: false };
   const count = id => S.stash.filter(x => x === id).length;
   const take = (id, n = 1) => { for (let k = 0; k < n; k++) { const i = S.stash.indexOf(id); if (i >= 0) S.stash.splice(i, 1); } };
   const refresh = () => { bunker.showItems(S.stash); renderBar(); };
@@ -76,7 +76,7 @@ export function createSurvival({ toast, P, bunker, crew, onWin }) {
   // ── 지도 / 무전
   function openMap() {
     modal('🗺 생존 일지', `<p><b>${S.day}일차</b> — 목표: <b>${GOAL_DAYS}일</b> 동안 버티면 구조대가 와요.</p>
-      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li></ul>
+      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li><li>🪜 해치로 올라가면 하루 한 번 바깥을 <b>탐사</b>할 수 있어요 (90초). 외계인을 조심하세요!</li></ul>
       ${S.crafted.walkie ? `<p class="fnote">📡 ${RADIO[S.day % RADIO.length]}</p>` : '<p class="fnote">무전기를 만들면 바깥 소식을 들을 수 있어요.</p>'}`);
   }
   // ── 하룻밤 자기
@@ -105,17 +105,24 @@ export function createSurvival({ toast, P, bunker, crew, onWin }) {
     // 회복
     if (S.crafted.bedroll) { P.hp = P.def.hp; P.mp = P.def.mana; log.push('🛏 침낭에서 푹 자서 HP·마나가 가득 찼어요'); }
     else { P.hp = Math.min(P.def.hp, P.hp + 30); P.mp = P.def.mana; log.push('💤 HP +30, 마나 회복'); }
-    S.day++;
+    S.day++; S.explored = false;
     refresh();
     if (S.day > GOAL_DAYS) { win(); return; }
     modal(`☀ ${S.day}일차 아침`, `<ul class="blist">${log.map(l => `<li>${l}</li>`).join('')}</ul>`);
     bunker.flash?.();
   }
-  function win() { S.over = true; modal('🚁 구조 신호!', `<p><b>${GOAL_DAYS}일</b>을 버텨 냈어요! 무전기에서 구조대 목소리가 들려요.</p><p class="fnote">데모 클리어 — 탐사·전투는 다음 단계에서 이어져요.</p><button id="bmWin" class="primary">로비로 돌아가기</button>`, () => $('bmWin').onclick = () => { close(); onWin?.(); }); }
+  function win() { S.over = true; modal('🚁 구조 신호!', `<p><b>${GOAL_DAYS}일</b>을 버텨 냈어요! 무전기에서 구조대 목소리가 들려요.</p><button id="bmWin" class="primary">로비로 돌아가기</button>`, () => $('bmWin').onclick = () => { close(); onWin?.(); }); }
 
   return {
     S, openStash, openGenerator, openCraft, openMap, sleep, close,
-    start(stash) { Object.assign(S, { day: 1, power: 80, door: 100, stash: [...stash], crafted: {}, over: false }); refresh(); },
+    start(stash) { Object.assign(S, { day: 1, power: 80, door: 100, stash: [...stash], crafted: {}, over: false, explored: false }); refresh(); },
+    modal, refresh,
+    addLoot(ids) { S.stash.push(...ids); S.explored = true; refresh(); },
+    // 해치: 하루 한 번 바깥 탐사
+    hatch(onGo) {
+      if (S.explored) { modal('🪜 해치', '<p>오늘은 이미 밖에 다녀왔어요.</p><p class="fnote">밤에 자고 나면 내일 다시 나갈 수 있어요.</p>'); return; }
+      modal('🪜 바깥 탐사', `<p>해치를 열고 무너진 동네를 뒤져 볼까요?</p><ul class="blist"><li>⏱ <b>90초</b> 안에 해치로 돌아와 <kbd>E</kbd>를 누르면 챙긴 아이템이 모두 보관함에 들어가요.</li><li>☣ 밖은 오염돼 있어 오염도가 계속 올라요.</li><li>👽 외계인이 쫓아와요. <b>좌클릭</b>으로 휘둘러 물리쳐요 (마나 10).</li><li>💀 쓰러지거나 시간이 다 되면 들고 있던 것을 잃어요.</li></ul><button id="bmGo" class="primary">탐사 나가기</button>`, () => $('bmGo').onclick = () => { close(); onGo(); });
+    },
     door() { toast(`🚪 벙커 문 내구도 ${Math.round(S.door)} — 밤마다 외계인이 두드려요. 제작대에서 보강할 수 있어요`); },
     update(dt) { // 깨어 있는 동안: 전력이 천천히 닳고, 전력이 없으면 오염도가 올라요
       if (S.over) return;

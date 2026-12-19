@@ -139,24 +139,35 @@ function buildJunchi() {
     pivots: { tail: [0, 5, -7] },
   });
 }
-// ── 건우통: 원작 CAN 그대로 — 앞에서 보면 도트와 똑같고(아래가 살짝 좁은 통·넓은 뚜껑), 앞뒤 두께는 얇게.
+// ── 건우통: 원작 CAN을 2배 해상도로 — 모서리가 둥근 쓰레기통 몸통, 밝은 뚜껑 테두리, 어두운 둥근 뚜껑과 손잡이.
+//    앞에서 보면 원작처럼 눈 두 쌍과 3×2 물방울 무늬, 옆·뒤에도 같은 무늬가 이어져요.
 function buildGtong() {
-  const G = strip(CAN), D = 2; // 몸통 앞뒤 반두께(칸)
+  const SL = '#33465a', SL2 = '#41566c', DOT = '#e3ecf3', BD = '#56748d';
+  const rr = (x, z, hx, hz, r) => { const cx = x + 0.5, cz = z + 0.5, dx = Math.max(0, Math.abs(cx) - (hx - r)), dz = Math.max(0, Math.abs(cz) - (hz - r)); return dx * dx + dz * dz <= r * r; };
+  const row = y => CAN[8 - (y >> 1)];                 // 높이 → 원작 도트 줄
+  const col = (r, u) => r[Math.floor(u / 2) + 5];     // 면 위 가로 위치 → 원작 도트 칸
   return voxelModel({
-    px: 0.13, box: [-5, 5, 0, G.n, -4, 4],
+    px: 0.064, box: [-11, 11, 0, 19, -9, 9], outline: 0.45,
     fill(x, y, z) {
-      const j = G.n - 1 - y, i = x + 5, raw = G.raw(i, j);
-      if (raw === '.') return null;                                              // 앞모습 윤곽 = 원작 그대로
-      const d = j <= 2 ? (j === 0 ? 1 : D + 1) : D;                             // 손잡이 얇게, 뚜껑은 살짝 넓게
-      if (z < -d || z >= d) return null;
-      const side = !'.'.includes(G.raw(i, j)) && (G.raw(i - 1, j) === '.' || G.raw(i + 1, j) === '.');
-      let c = G.get(i, j); if (j === 0 || j === 8) c = 'K';
-      if (j === 1) c = 'S';
-      if ((z < 0 || side) && (c === 'E' || c === 'P')) c = 'B';                 // 뒤·옆에는 눈이 없어요
-      return PAL[c] || PAL.B;
+      if (y < 2) return rr(x, z, 6, 4.5, 1.5) ? SL : null;                       // 바닥 받침
+      if (y < 12) {                                                               // 몸통
+        const eye = z === 6 && y >= 10 && x >= -4 && x < 6 && !(x >= 0 && x < 2); // 눈은 앞으로 볼록
+        if (!rr(x, z, 8, 6.5, 2.2) && !eye) return null;
+        const r = row(y);
+        if (z >= 5 && y >= 10) { const c = col(r, x); if (c === 'E') return PAL.E; if (c === 'P') return PAL.P; }
+        let u = null;                                                             // 겉면의 가로 위치
+        if (z >= 5) u = x; else if (z <= -7) u = -1 - x; else if (x >= 7) u = -1 - z; else if (x <= -8) u = z;
+        if (u !== null && y < 10 && col(r, u) === 'L') return DOT;
+        return (y === 2 || y === 9) ? BD : '#6a8ca8';
+      }
+      if (y < 14) return rr(x, z, 10, 8, 2.5) ? (y === 12 ? '#aebfcd' : PAL.S) : null; // 뚜껑 테두리
+      if (y < 15) return rr(x, z, 9, 7, 2.5) ? SL2 : null;                       // 둥근 뚜껑
+      if (y < 16) return rr(x, z, 7.5, 5.5, 2.5) ? SL : null;
+      if (y < 18) return (x >= -3 && x < 3 && z >= -1 && z < 1 && (y === 17 || x < -1 || x >= 1)) ? SL : null; // 손잡이(아치)
+      return null;
     },
-    part: (x, y) => G.n - 1 - y <= 2 ? 'lid' : 'body',
-    pivots: { lid: [0, 6, -3] },
+    part: (x, y) => y >= 12 ? 'lid' : 'body',
+    pivots: { lid: [0, 12, -8] },
   });
 }
 // ── 도라지 과자맨: 얼굴은 동그란 공 모양(앞에서 보면 원작 얼굴 그대로), 몸은 도톰한 과자. 뒤통수에는 얼굴이 없어요.
@@ -232,7 +243,7 @@ function animateChar(c, t, state, k) {
     b.rotation.z = walk ? s * 0.1 : Math.sin(t * 1.6) * 0.02;
     b.position.y = walk ? Math.abs(s) * 0.05 : 0;
     const lid = p.lid; lid.position.y = lid.userData.base.y + (walk ? Math.max(0, s) * 0.05 : 0);
-    lid.rotation.x = -((walk ? Math.max(0, s) * 0.25 : 0) + sw * 0.9); // 뒤쪽 경첩으로 뚜껑이 열려요
+    lid.rotation.x = -((walk ? Math.max(0, s) * 0.08 : 0) + sw * 0.9); // 뒤쪽 경첩으로 뚜껑이 열려요
     b.rotation.x = sw * 0.2;
   } else if (c.id === 'energy') {
     b.position.y = Math.sin(t * 2.4) * 0.08 + (walk ? 0.05 : 0);

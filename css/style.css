@@ -148,7 +148,11 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bot
 /* ── 화면 모드별 UI (로비에는 HP·마나·오염도 없음) */
 #scr-lobby[data-mode=lobby] #hud{display:none}
 #scr-lobby:not([data-mode=lobby]) #team{display:none}
-#scr-lobby:not([data-mode=house]) #timer,#scr-lobby:not([data-mode=house]) #inv{display:none}
+#scr-lobby:not(:is([data-mode=house],[data-mode=outside])) :is(#timer,#inv){display:none}
+#scr-lobby[data-mode=outside] #btnEvac{display:none}
+#timerLbl{font-style:normal}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px rgba(255,30,40,.55);opacity:0;transition:opacity .35s}
+#hurt.on{opacity:1;transition:none}
 #scr-lobby:not([data-mode=cut]) #cutUI{display:none}
 #scr-lobby[data-mode=cut] :is(#hud,#prompt,#status,#help,#crosshair,#chat,.lobby-bar){display:none}
 #scr-lobby[data-mode=lobby] #chat{bottom:40px}
@@ -174,7 +178,7 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bot
 #btnSkip{position:absolute;right:16px;bottom:16px;pointer-events:auto}
 /* ── 벙커 결과 */
 #sumTitle{font-size:1.05rem}
-#sumList{display:flex;flex-wrap:wrap;gap:6px}
+#sumList,.sumlist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .sitem{padding:6px 9px;border:1px solid var(--line);border-radius:4px;font-size:.85rem}
 .sitem b{color:var(--lime)}
 /* ── 벙커 생존 */

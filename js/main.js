@@ -10,6 +10,7 @@ import { makeHouseScene, HATCH } from './house.js';
 import { makeBunkerScene, ROOM } from './bunker.js';
 import { ITEMS } from './items.js';
 import { createSurvival } from './survival.js';
+import { makeOutsideScene, OUT } from './outside.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -21,9 +22,9 @@ renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scenes = { start: makeStartScene(), select: makeSelectScene(), lobby: makeLobbyScene(), house: makeHouseScene(), bunker: makeBunkerScene() };
+const scenes = { start: makeStartScene(), select: makeSelectScene(), lobby: makeLobbyScene(), house: makeHouseScene(), bunker: makeBunkerScene(), outside: makeOutsideScene() };
 scenes.cut = scenes.house; // 컷씬은 집 장면을 그대로 씀
-const PLAY = ['lobby', 'house', 'cut', 'bunker']; // 3D 안을 돌아다니는 화면들
+const PLAY = ['lobby', 'house', 'cut', 'bunker', 'outside']; // 3D 안을 돌아다니는 화면들
 let cur = 'start';
 function resize() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false);
@@ -40,12 +41,13 @@ function go(name) { // 화면 전환 (짧은 페이드)
     const play = PLAY.includes(name);
     $('scr-start').classList.toggle('hide', name !== 'start'); $('scr-select').classList.toggle('hide', name !== 'select'); $('scr-lobby').classList.toggle('hide', !play);
     $('scr-lobby').dataset.mode = name;
-    $('playTitle').textContent = { lobby: 'PLAZA · LOBBY', house: 'HOME · 60초 준비', cut: '', bunker: 'BUNKER' }[name] || '';
+    $('playTitle').textContent = { lobby: 'PLAZA · LOBBY', house: 'HOME · 60초 준비', cut: '', bunker: 'BUNKER', outside: 'OUTSIDE · 탐사' }[name] || '';
     if (name === 'select') buildSelect();
     if (name === 'lobby') enterLobby(prev === 'select');
     if (name === 'house') enterHouse();
     if (name === 'cut') enterCut();
-    if (name === 'bunker') enterBunker();
+    if (name === 'bunker') enterBunker(prev);
+    if (name === 'outside') enterOutside();
     if ((!play || name === 'cut') && document.pointerLockElement) document.exitPointerLock();
     $('fade').classList.remove('on');
   }, 300);
@@ -99,7 +101,7 @@ canvas.addEventListener('click', e => {
 });
 
 // ════════ 3D 안을 돌아다니는 공통 부분 (로비·집·벙커) ════════
-const L = scenes.lobby, HS = scenes.house, BK = scenes.bunker;
+const L = scenes.lobby, HS = scenes.house, BK = scenes.bunker, OS = scenes.outside;
 const P = { x: 0, z: 7, y: 0, vy: 0, face: Math.PI, ch: null, def: null, hp: 0, mp: 0, ct: 0, swing: 0, resting: false, moving: false, inv: [] };
 const cam = { yaw: 0, pitch: 0.38, dist: 4.2 };
 const W = () => scenes[cur === 'cut' ? 'house' : cur]; // 지금 돌아다니는 세계
@@ -126,7 +128,8 @@ function moveCharsTo(world) { if (P.ch) world.scene.add(P.ch.root); for (const b
 function freeSpot() {
   for (let k = 0; k < 60; k++) {
     let x, z;
-    if (cur === 'bunker') { x = ROOM.x0 + 1 + Math.random() * (ROOM.x1 - ROOM.x0 - 2); z = ROOM.z0 + 1.2 + Math.random() * (ROOM.z1 - ROOM.z0 - 2); }
+    if (cur === 'outside') { const a = Math.random() * 6.28, d = 1.5 + Math.random() * 3; x = P.x + Math.cos(a) * d; z = P.z + Math.sin(a) * d; }
+    else if (cur === 'bunker') { x = ROOM.x0 + 1 + Math.random() * (ROOM.x1 - ROOM.x0 - 2); z = ROOM.z0 + 1.2 + Math.random() * (ROOM.z1 - ROOM.z0 - 2); }
     else { const a = Math.random() * Math.PI * 2, d = 3.6 + Math.random() * (PLAZA.r - 5); x = Math.cos(a) * d; z = Math.sin(a) * d; }
     if (!W().blocked(x, z, 0.6)) return [x, z];
   }
@@ -177,6 +180,7 @@ function updateBots(t, dt) {
   for (const b of bots.values()) {
     i++; b.moving = false;
     if (cur === 'house') houseBot(b, t, dt);
+    else if (cur === 'outside') outsideBot(b, t, dt);
     else if (b.wait > 0) b.wait -= dt;
     else if (botStep(b, b.tx, b.tz, dt) || (b.stuck || 0) > 0.6) { b.wait = 1.5 + Math.random() * 4; [b.tx, b.tz] = freeSpot(); b.stuck = 0; }
     b.ch.root.position.set(b.x, b.y || 0, b.z); b.ch.root.rotation.y = b.face;
@@ -197,6 +201,7 @@ function enterHouse() {
   cam.yaw = 0; cam.pitch = 0.45; cam.dist = 5;
   let k = 0; for (const b of bots.values()) { k++; b.x = (k - 2) * 1.2; b.z = 6.2; b.y = 0; b.face = Math.PI; b.inv = []; b.task = null; b.think = 0.5 + k * 0.4; }
   prepLeft = PREP_TIME; renderInv();
+  $('timerLbl').textContent = '🕳 벙커에 넣은 아이템';
   HS.onStash = (it, ok) => { if (ok) { $('stashN').textContent = HS.stashed.length; pop('+1 ' + ITEMS[it.id].emoji); } };
   $('stashN').textContent = '0';
   toast('⏱ 60초! 집 안 아이템을 챙겨 마당의 벙커 해치에 던져 넣으세요');
@@ -272,8 +277,13 @@ function updateCut(t, dt) {
 $('btnSkip').onclick = () => { if (cur === 'cut') go('bunker'); };
 
 // ════════ 벙커 ════════
-function enterBunker() {
+function enterBunker(prev) {
   moveCharsTo(BK); P.ch.root.visible = true; for (const b of bots.values()) b.ch.root.visible = true;
+  if (prev === 'outside') { // 탐사에서 돌아옴: 사다리 아래에 내려와요
+    P.x = 0; P.z = 1.6; P.y = 0; P.vy = 0; P.face = Math.PI; cam.yaw = 0; cam.pitch = 0.35; cam.dist = 3.6;
+    for (const b of bots.values()) { [b.x, b.z] = freeSpot(); b.tx = b.x; b.tz = b.z; b.y = 0; b.wait = 1; b.inv = []; }
+    surv.refresh(); return;
+  }
   surv.start(HS.stashed);
   P.x = 0; P.z = 1.6; P.y = 0; P.vy = 0; P.face = Math.PI; cam.yaw = 0; cam.pitch = 0.35; cam.dist = 3.6;
   for (const b of bots.values()) { [b.x, b.z] = freeSpot(); b.tx = b.x; b.tz = b.z; b.y = 0; b.wait = 1; }
@@ -290,6 +300,72 @@ function showSummary() {
   $('summary').classList.remove('hide');
 }
 $('sumClose').onclick = () => $('summary').classList.add('hide');
+
+// ════════ 벙커 밖 탐사 ════════
+const EXPLORE_TIME = 90;
+let exploreLeft = 0, exploreWarned = false, exploreOver = false, hurtT = 0;
+function enterOutside() {
+  OS.reset(surv.S.day); moveCharsTo(OS);
+  P.x = 0; P.z = 1.8; P.y = 0; P.vy = 0; P.face = Math.PI; P.inv = []; P.resting = false;
+  cam.yaw = 0; cam.pitch = 0.42; cam.dist = 4.8;
+  let k = 0; for (const b of bots.values()) { k++; const a = k * 2.1; b.x = Math.cos(a) * 1.8; b.z = Math.sin(a) * 1.8; b.y = 0; b.inv = []; b.task = null; b.think = 0.6 + k * 0.3; b.ch.root.visible = true; }
+  exploreLeft = EXPLORE_TIME; exploreWarned = false; exploreOver = false;
+  $('timerLbl').textContent = '🎒 챙긴 아이템'; $('stashN').textContent = '0'; renderInv();
+  toast('🌆 바깥이에요! 빛기둥이 있는 곳에 아이템이 있어요. 90초 안에 해치로 돌아오세요');
+}
+const lootCount = () => P.inv.length + [...bots.values()].reduce((n, b) => n + b.inv.length, 0);
+function nearestLoot(x, z, r = 1.3) { let best = null, bd = r; for (const it of OS.loot) { if (it.state !== 'ground') continue; const d = Math.hypot(it.x - x, it.z - z); if (d < bd) { bd = d; best = it; } } return best; }
+function outsideInteract() {
+  if (Math.hypot(P.x, P.z) < 1.9) return finishExplore('home');
+  const it = nearestLoot(P.x, P.z); if (!it) return;
+  if (P.inv.length >= P.def.inv) { toast(`가방이 꽉 찼어요 (${P.def.inv}칸) — 해치로 돌아가 내려놓으세요`); return; }
+  OS.take(it); P.inv.push(it); renderInv(); $('stashN').textContent = lootCount(); pop('+1 ' + ITEMS[it.id].emoji);
+}
+function finishExplore(why) { // home: 무사 귀환 · time: 시간 초과 · down: 쓰러짐
+  if (exploreOver) return; exploreOver = true;
+  const mine = P.inv.map(it => it.id), theirs = [...bots.values()].flatMap(b => b.inv.map(it => it.id));
+  let got = [...mine, ...theirs], lost = 0;
+  if (why === 'time') { const keep = Math.ceil(got.length / 2); lost = got.length - keep; got = got.sort(() => Math.random() - 0.5).slice(0, keep); }
+  if (why === 'down') { lost = mine.length; got = theirs; P.hp = Math.round(P.def.hp * 0.3); }
+  P.inv = []; for (const b of bots.values()) b.inv = [];
+  surv.addLoot(got); go('bunker');
+  const counts = {}; got.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+  const list = got.length ? Object.entries(counts).map(([id, c]) => `<span class="sitem">${ITEMS[id].emoji} ${ITEMS[id].name} <b>×${c}</b></span>`).join('') : '<p class="fnote">가져온 게 없어요…</p>';
+  const head = { home: '🕳 무사히 돌아왔어요!', time: '🛸 UFO에 쫓겨 허겁지겁 돌아왔어요', down: '💀 쓰러져서 동료들이 끌고 왔어요' }[why];
+  const note = why === 'time' && lost ? `<p class="fnote">도망치다 아이템 ${lost}개를 떨어뜨렸어요.</p>` : why === 'down' ? `<p class="fnote">들고 있던 아이템 ${lost}개를 잃었어요. HP ${P.hp}</p>` : '';
+  setTimeout(() => surv.modal('🎒 탐사 결과', `<p><b>${head}</b></p><div class="sumlist">${list}</div>${note}<p class="fnote">보관함에 ${got.length}개가 들어갔어요. 오늘 밤 잘 버텨 봐요!</p>`), 400);
+}
+function hurt(dmg) {
+  P.hp = Math.max(0, P.hp - dmg); pop('-' + Math.round(dmg) + ' 💥');
+  $('hurt').classList.add('on'); clearTimeout(hurtT); hurtT = setTimeout(() => $('hurt').classList.remove('on'), 120);
+  if (P.hp <= 0) finishExplore('down');
+}
+function updateOutside(dt) {
+  if (exploreOver) return;
+  OS.tick(dt, P, dmg => hurt(dmg), [...bots.values()]);
+  exploreLeft -= dt;
+  P.ct = Math.min(100, P.ct + dt * 0.55); if (P.ct >= 100) { P.hp -= dt * 4; if (P.hp <= 0) finishExplore('down'); }
+  const s = Math.max(0, Math.ceil(exploreLeft)); $('timerN').textContent = s; $('timer').classList.toggle('hurry', s <= 15);
+  if (!exploreWarned && exploreLeft < 15) { exploreWarned = true; toast('🛸 UFO가 다가와요! 서둘러 해치로 돌아가세요'); }
+  if (exploreLeft <= 0) finishExplore('time');
+}
+function outsideBot(b, t, dt) { // 봇: 근처 아이템 줍기 → 가득 차면 플레이어 곁으로
+  if (b.think > 0) { b.think -= dt; return; }
+  const cap = Math.min(3, charById(b.charId).inv);
+  if (!b.task || (b.task.item && b.task.item.state !== 'ground')) {
+    b.task = null;
+    if (b.inv.length < cap) {
+      const free = OS.loot.filter(it => it.state === 'ground' && Math.hypot(it.x - b.x, it.z - b.z) < 22 && Math.hypot(it.x - P.x, it.z - P.z) > 1.2 && ![...bots.values()].some(o => o !== b && o.task && o.task.item === it));
+      free.sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z));
+      if (free[0]) b.task = { item: free[0] };
+    }
+  }
+  if (b.task) {
+    botStep(b, b.task.item.x, b.task.item.z, dt, 0.75);
+    if ((b.stuck || 0) > 1) { b.task = null; b.stuck = 0; b.think = 0.5; }
+    else if (Math.hypot(b.task.item.x - b.x, b.task.item.z - b.z) < 1.1) { OS.take(b.task.item); b.inv.push(b.task.item); b.task = null; b.think = 0.3; $('stashN').textContent = lootCount(); }
+  } else if (Math.hypot(P.x - b.x, P.z - b.z) > 3) { botStep(b, P.x, P.z, dt, 0.8); if ((b.stuck || 0) > 1) { b.stuck = 0; b.think = 0.4; } }
+}
 
 // ════════ 입력 ════════
 const keys = new Set();
@@ -349,12 +425,14 @@ function swing() {
   if (!arc) arc = new THREE.Mesh(new THREE.RingGeometry(0.35, 1.7, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xb6ff3a, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
   W().scene.add(arc); arc.rotation.set(-Math.PI / 2, 0, P.face - Math.PI / 2);
   arc.visible = true; arc.position.set(P.x, 0.06 + P.y, P.z); arc.material.opacity = 0.55;
+  if (cur === 'outside') { const dmg = Math.round(20 * P.def.dmg), n = OS.hit(P.x, P.z, P.face, dmg, () => pop('👽 처치!')); if (n) pop('-' + dmg); }
 }
 // 상호작용 (E)
 function nearest() { let best = null, bd = 1e9; for (const s of W().spots) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < (s.r || 1.4) && d < bd) { bd = d; best = s; } } return best; }
 const FORTUNE = ['오늘은 운이 좋아요! 🍀', '동전이 퐁당! 소원이 이루어질지도…', '분수 요정이 웃었어요 ✨', '파티원과 함께라면 끝까지 갈 수 있어요', '마나를 아껴 쓰면 좋은 일이 생겨요', '준치가 행운을 빌어 줬어요 🐟'];
 function interact() {
   if (cur === 'house') return houseInteract();
+  if (cur === 'outside') return outsideInteract();
   const s = nearest(); if (!s) return;
   if (cur === 'bunker') {
     if (s.id === 'stash') return surv.openStash();
@@ -363,6 +441,7 @@ function interact() {
     if (s.id === 'bed') return surv.sleep();
     if (s.id === 'map') return surv.openMap();
     if (s.id === 'door') return surv.door();
+    if (s.id === 'hatch') return surv.hatch(() => { if (document.pointerLockElement) document.exitPointerLock(); go('outside'); });
   }
   if (s.id === 'bench' || s.id === 'bed') { P.resting = !P.resting; toast(P.resting ? '💤 쉬는 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
   else if (s.id === 'fountain') toast('🪙 ' + FORTUNE[Math.floor(Math.random() * FORTUNE.length)]);
@@ -398,7 +477,7 @@ function updatePlay(t, dt) {
   const first = cam.dist < 1;
   if (first) P.face = cam.yaw + Math.PI;
   P.mp = Math.min(P.def.mana, P.mp + (P.def.manaRegen + (P.resting ? 15 : 0)) * dt);
-  if (cur === 'bunker') surv.update(dt); else P.ct = Math.max(0, P.ct - 4 * dt);
+  if (cur === 'bunker') surv.update(dt); else if (cur === 'outside') updateOutside(dt); else P.ct = Math.max(0, P.ct - 4 * dt);
   if (P.swing > 0) P.swing -= dt;
   if (arc && arc.visible) { arc.material.opacity -= dt * 1.6; arc.position.set(P.x, 0.06 + P.y, P.z); if (arc.material.opacity <= 0) arc.visible = false; }
   updateBots(t, dt);
@@ -422,6 +501,9 @@ function updatePlay(t, dt) {
   if (cur === 'house') {
     if (nearHatch(P.x, P.z) && P.inv.length) tip = `<kbd>E</kbd> 🕳 들고 있는 ${P.inv.length}개 모두 벙커에 던져 넣기`;
     else { const it = nearestItem(P.x, P.z); if (it) tip = `<kbd>E</kbd> ${ITEMS[it.id].emoji} ${ITEMS[it.id].name} 줍기 <small>(${P.inv.length}/${P.def.inv})</small>`; else if (nearHatch(P.x, P.z)) tip = '🕳 벙커 해치 — 아이템을 챙겨 와서 E'; }
+  } else if (cur === 'outside') {
+    if (Math.hypot(P.x, P.z) < 1.9) tip = `<kbd>E</kbd> 🕳 벙커로 돌아가기 <small>(챙긴 아이템 ${lootCount()}개)</small>`;
+    else { const it = nearestLoot(P.x, P.z); if (it) tip = `<kbd>E</kbd> ${ITEMS[it.id].emoji} ${ITEMS[it.id].name} 줍기 <small>(${P.inv.length}/${P.def.inv})</small>`; }
   } else { const s = nearest(); if (s) tip = `<kbd>E</kbd> ${s.label}`; }
   $('prompt').classList.toggle('hide', !tip); if (tip) $('prompt').innerHTML = tip;
   $('status').classList.toggle('hide', !P.resting); if (P.resting) $('status').textContent = '💤 휴식 중 — 마나 회복 +' + (P.def.manaRegen + 15) + '/초';
@@ -444,4 +526,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__gir = { go, P, cam, scenes, party, bots, surv, get cur() { return cur; }, setPrep(v) { prepLeft = v; } }; // 테스트·디버그용
+window.__gir = { go, P, cam, scenes, party, bots, surv, setExplore(v) { exploreLeft = v; }, get cur() { return cur; }, setPrep(v) { prepLeft = v; } }; // 테스트·디버그용

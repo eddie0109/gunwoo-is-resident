@@ -98,7 +98,7 @@ export function makeBunkerScene() {
   cube(scene, HX - 8, ROOM.h * 10 - 0.6, 15, 16, 0.6, 16, '#59616a'); cube(scene, HX - 6, ROOM.h * 10 - 0.9, 17, 12, 0.4, 12, '#2a2d31');
   for (const x of [-5, 4]) cube(scene, HX + x, 0, 23, 1, ROOM.h * 10, 1, '#8a9096');
   for (let y = 3; y < ROOM.h * 10; y += 4) cube(scene, HX - 5, y, 23, 10, 0.6, 0.6, '#8a9096');
-  spots.push({ id: 'hatch', x: HX / 10, z: 1.5, label: '🪜 해치 (밖은 아직 위험해요)' });
+  spots.push({ id: 'hatch', x: HX / 10, z: 1.5, label: '🪜 해치 — 바깥 탐사 나가기' });
   // 저장한 아이템이 놓이는 자리 (동쪽 바닥)
   const stash = new THREE.Group(); scene.add(stash);
   function showItems(list) {

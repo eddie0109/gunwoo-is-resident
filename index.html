@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f10">
+<title>GUNWOO IS RESIDENT</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D 화면"></canvas>
+<div id="fade"></div>
+
+<!-- 시작 화면 -->
+<section id="scr-start" class="scr">
+  <div class="start-box">
+    <div class="tag">3D SURVIVAL · 1~4 PLAYERS</div>
+    <h1 class="logo">GUNWOO<br>IS RESIDENT</h1>
+    <p class="sub">어두운 벙커에서 살아남아라. 건우대전쟁의 주민들과 함께.</p>
+    <label class="nick">닉네임 <input id="nick" maxlength="12" placeholder="닉네임 (최대 12자)" autocomplete="off"></label>
+    <div class="col">
+      <button id="btnStart" class="primary">게임 시작</button>
+      <button id="btnHow">조작법</button>
+    </div>
+  </div>
+  <div class="ver">VERSION 3D-0.1 · PROTOTYPE · 서버 연결 전</div>
+</section>
+
+<!-- 캐릭터 선택 -->
+<section id="scr-select" class="scr hide">
+  <header class="bar"><button id="selBack">← 뒤로</button><b class="h">SELECT RESIDENT</b><span class="hint">← → 로 고르고 Enter로 결정</span></header>
+  <aside id="selInfo" class="panel"></aside>
+  <div id="cards"></div>
+  <button id="selGo" class="primary go">이 캐릭터로 결정 →</button>
+</section>
+
+<!-- 로비 (벙커) -->
+<section id="scr-lobby" class="scr hide">
+  <header class="bar lobby-bar"><button id="lobbyMenu" title="메뉴 (Esc)">☰</button><b class="h">BUNKER · LOBBY</b><span id="roomTag" class="hint">로컬 방 · 서버 연결 전</span></header>
+  <aside id="team" class="panel"></aside>
+  <div id="hud">
+    <div class="gauge" id="gHp"><i></i><span>HP</span><b></b></div>
+    <div class="gauge" id="gMp"><i></i><span>마나</span><b></b></div>
+    <div class="gauge" id="gCt"><i></i><span>오염도</span><b></b></div>
+  </div>
+  <div id="prompt" class="hide"></div>
+  <div id="status" class="hide"></div>
+  <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 (끝까지 당기면 1인칭) · 좌클릭 휘두르기 · E 상호작용</div>
+  <div id="crosshair" class="hide"></div>
+</section>
+
+<!-- 메뉴·조작법 -->
+<div id="menu" class="modal hide"><div class="panel">
+  <b class="h">MENU</b>
+  <button id="mResume" class="primary">계속하기</button>
+  <button id="mChar">캐릭터 변경</button>
+  <button id="mTitle">시작 화면으로</button>
+</div></div>
+<div id="how" class="modal hide"><div class="panel">
+  <b class="h">HOW TO PLAY</b>
+  <ul>
+    <li><kbd>W A S D</kbd> 이동 · <kbd>Shift</kbd> 달리기</li>
+    <li>화면을 클릭하면 마우스로 시점 회전 · <kbd>Esc</kbd>로 풀기</li>
+    <li>마우스 <kbd>휠</kbd> 줌 · 끝까지 당기면 1인칭</li>
+    <li><kbd>좌클릭</kbd> 정면 부채꼴 휘두르기 (마나 10 소모)</li>
+    <li><kbd>E</kbd> 문·발전기·제작대·침대·지도와 상호작용</li>
+    <li>침대에서 쉬면 마나가 빨리 차요. 에너지원은 마나가 저절로 더 빨리 차요.</li>
+  </ul>
+  <button id="howClose" class="primary">닫기</button>
+</div></div>
+<div id="toast" class="hide"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

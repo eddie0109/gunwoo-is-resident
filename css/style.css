@@ -214,17 +214,31 @@ kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-bot
 .brow.zone .bname{font-size:1rem}
 .brow button{margin-left:4px}
 /* GWN 건우뉴스 */
-#news{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(4,10,20,.82);pointer-events:auto}
-#news .tv{width:min(640px,94vw);background:#0b1a2e;border:6px solid #2a3b52;border-radius:18px;box-shadow:0 0 0 3px #000,0 10px 40px rgba(0,0,0,.6);padding:10px;overflow:hidden}
-.tvtop{display:flex;align-items:center;gap:8px;font-size:.85rem;margin-bottom:8px}
-.tvtop .gwn{background:#ffc83d;color:#3a2100;padding:2px 8px;border-radius:4px;font-weight:900;letter-spacing:.1em}
-.tvtop i{font-style:normal;background:#e0402a;color:#fff;padding:2px 8px;border-radius:4px;font-weight:800;animation:blink 1s steps(2) infinite}
-.tvtop .live{margin-left:auto;color:#ff5a4a;font-weight:800}
-@keyframes blink{50%{opacity:.55}}
-#newsTV{width:100%;height:auto;display:block;border-radius:6px;image-rendering:pixelated;background:#1d3a5c}
-#newsText{min-height:3.4em;margin:10px 4px;font-size:1.02rem;line-height:1.55}
-#newsText b{color:#ffc83d}
-#newsText.type{animation:fadeIn .5s}
+#intro{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#intro .lb{position:absolute;left:0;right:0;height:11vh;background:#000;animation:lbIn .8s ease-out}
+#intro .lb.top{top:0}#intro .lb.bot{bottom:0}
+@keyframes lbIn{from{height:0}}
+#intro .vign{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(255,0,30,0);transition:box-shadow .3s}
+#intro.alarm .vign{animation:alarm 1s ease-in-out infinite}
+@keyframes alarm{50%{box-shadow:inset 0 0 180px rgba(255,20,40,.55)}}
+#introFlash{position:absolute;inset:0;background:#d8ffc8;opacity:0}
+#introFlash.on{animation:flash .35s ease-out}
+@keyframes flash{from{opacity:.3}}
+#intro .bug{position:absolute;top:calc(11vh + 14px);left:18px;display:flex;align-items:center;gap:8px;font-size:.9rem;text-shadow:0 1px 3px #000}
+#intro .bug .gwn{background:#ffc83d;color:#3a2100;padding:3px 9px;border-radius:4px;font-weight:900;letter-spacing:.12em}
+#intro .bug .live{font-style:normal;background:#e0402a;color:#fff;padding:2px 8px;border-radius:4px;font-weight:800;animation:blink 1s steps(2) infinite}
+#intro .bug small{opacity:.85;font-weight:700}
+#intro .pip{position:absolute;top:calc(11vh + 14px);right:18px;width:min(240px,34vw);border:3px solid #ffc83d;border-radius:8px;overflow:hidden;background:#1d3a5c}
+#intro .pip span{position:absolute;left:6px;bottom:6px;background:#ffc83d;color:#3a2100;font-size:.72rem;font-weight:800;padding:1px 6px;border-radius:3px}
+#intro .lower{position:absolute;left:5vw;right:5vw;bottom:calc(11vh + 40px);background:linear-gradient(90deg,rgba(11,26,46,.95),rgba(11,26,46,.72));border-left:8px solid #e0402a;border-radius:4px;padding:10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#intro .lower i{font-style:normal;display:inline-block;background:#e0402a;color:#fff;padding:2px 10px;border-radius:3px;font-weight:900;font-size:.85rem;margin-bottom:6px}
+#introText{margin:0;font-size:clamp(.95rem,2.2vw,1.25rem);line-height:1.5;font-weight:700;text-shadow:0 1px 2px #000}
+#introText b{color:#ffc83d}
+#introText.type{animation:fadeIn .5s}
+#intro .ticker{position:absolute;left:0;right:0;bottom:calc(11vh + 6px);border-radius:0}
+#introSkip{position:absolute;right:18px;bottom:calc(11vh - 46px);pointer-events:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35)}
+#scr-lobby.intro :is(#hud,#prompt,#status,#help,#crosshair,#chat,.lobby-bar,#timer,#inv){display:none!important}
+#newsImg{width:100%;height:auto;display:block;image-rendering:pixelated;background:#1d3a5c}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}}
 .ticker{background:#ffc83d;color:#3a2100;font-weight:800;font-size:.82rem;white-space:nowrap;overflow:hidden;border-radius:4px;padding:4px 0}
 .ticker span{display:inline-block;padding-left:100%;animation:tick 22s linear infinite}

@@ -191,7 +191,7 @@ function updateBots(t, dt) {
   let i = 0;
   for (const b of bots.values()) {
     i++; b.moving = false;
-    if (cur === 'house') houseBot(b, t, dt);
+    if (cur === 'house') { if (!introOn) houseBot(b, t, dt); }
     else if (cur === 'outside') outsideBot(b, t, dt);
     else if (b.wait > 0) b.wait -= dt;
     else if (botStep(b, b.tx, b.tz, dt) || (b.stuck || 0) > 0.6) { b.wait = 1.5 + Math.random() * 4; [b.tx, b.tz] = freeSpot(); b.stuck = 0; }
@@ -206,7 +206,7 @@ function updateHud() {
 
 // ════════ 우리 집: 60초 동안 아이템 챙겨 벙커 해치에 던져 넣기 ════════
 const PREP_TIME = 60;
-let prepLeft = 0, newsOn = false;
+let prepLeft = 0, introOn = false;
 function enterHouse() {
   HS.reset(); moveCharsTo(HS);
   P.x = 0; P.z = 4.6; P.y = 0; P.gnd = 0; P.vy = 0; P.face = Math.PI; P.inv = []; P.bag = []; P.weapon = null; showWeapon(); P.resting = false; P.hp = P.def.hp; P.mp = P.def.mana; P.ct = 0;
@@ -217,27 +217,41 @@ function enterHouse() {
   $('timerLbl').textContent = '🕳 벙커에 넣은 아이템';
   HS.onStash = (it, ok) => { if (ok) { $('stashN').textContent = HS.stashed.length; pop('+1 ' + ITEMS[it.id].emoji); } };
   $('stashN').textContent = '0';
-  playNews(() => toast('⏱ 60초! 챙길 걸 챙기고 마당의 벙커 해치로 직접 들어가세요 (지도는 위층 어딘가에!)'));
+  playIntro(() => toast('⏱ 60초! 챙길 걸 챙기고 마당의 벙커 해치로 직접 들어가세요 (지도는 위층 어딘가에!)'));
 }
-// ── 첫 시작 뉴스: GWN 건우뉴스 긴급 속보
-const NEWS = [
-  ['🔴 긴급 속보', '오늘 오후 3시, 정체불명의 비행체 수백 대가 <b>건우시</b> 상공에 나타났습니다.'],
-  ['현장 연결', '비행체에서 쏟아져 내린 것은… <b>🐶 Doge</b>와 <b>🐍 Snache</b> 무리! 건우대전쟁 이후 처음으로 다시 모습을 드러냈습니다.'],
-  ['정부 발표', '정부는 모든 주민에게 즉시 <b>지하 벙커로 대피</b>할 것을 권고했습니다. 잠시 후 대규모 폭격이 예상됩니다.'],
-  ['생존 수칙', '필요한 물건을 챙겨 <b>60초 안에 직접 벙커로 들어가십시오.</b> 지도를 챙기면 바깥 탐사에 큰 도움이 됩니다. 무기가 될 만한 것도 챙기세요!'],
+// ── 첫 시작: GWN 건우뉴스 긴급 속보 — 외계인 침공 3D 컷씬
+const INTRO = [ // [시작 시각, 태그, 자막]
+  [0, '🔴 긴급 속보', '평화롭던 오후 3시, <b>건우시</b>의 한 주택가…'],
+  [3.6, '🔴 긴급 속보', '지금 하늘을 보십시오! 정체불명의 <b>거대 비행체</b>가 나타났습니다!'],
+  [8.6, '📡 현장 연결', '모선을 따라 소형 UFO 수십 대가 주택가 상공을 에워싸고 있습니다'],
+  [10.8, '⚠ 상륙 확인', '빛줄기를 타고 내려오는 것은… <b>🐶 Doge</b>와 <b>🐍 Snache</b>! 건우대전쟁 이후 처음입니다!'],
+  [15.2, '📢 정부 발표', '모든 주민은 즉시 <b>지하 벙커로 대피</b>하십시오. 곧 대규모 폭격이 시작됩니다!'],
+  [17.6, '🏃 생존 수칙', '<b>60초 안에</b> 필요한 걸 챙겨 <b>직접 벙커로 들어가세요.</b> 지도와 무기도 잊지 마세요!'],
 ];
-function playNews(done) {
-  const box = $('news'); let i = 0, timer = 0; newsOn = true; box.classList.remove('hide');
-  drawNewsTV();
-  const show = () => {
-    $('newsTag').textContent = NEWS[i][0]; $('newsText').innerHTML = NEWS[i][1];
-    $('newsText').classList.remove('type'); void $('newsText').offsetWidth; $('newsText').classList.add('type');
-    $('newsNext').textContent = i < NEWS.length - 1 ? '다음 ▶' : '🏃 대피 시작!';
-  };
-  const end = () => { clearTimeout(timer); newsOn = false; box.classList.add('hide'); done?.(); };
-  const next = () => { clearTimeout(timer); if (++i >= NEWS.length) return end(); show(); timer = setTimeout(next, 5200); };
-  $('newsNext').onclick = next; $('newsSkip').onclick = end;
-  show(); timer = setTimeout(next, 5200);
+const INTRO_END = 21.5;
+let introDone = null, introCap = -1;
+function playIntro(done) {
+  introOn = true; introDone = done; introCap = -1; HS.startIntro();
+  $('intro').classList.remove('hide'); $('scr-lobby').classList.add('intro'); drawNewsTV();
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('introSkip').onclick = endIntro;
+}
+function endIntro() {
+  if (!introOn) return; introOn = false; HS.endIntro();
+  $('intro').classList.add('hide'); $('scr-lobby').classList.remove('intro');
+  const d = introDone; introDone = null; d?.();
+}
+function updateIntro(dt) {
+  const r = HS.introUpdate(dt, HS.camera);
+  let k = 0; for (let i = 0; i < INTRO.length; i++) if (r.T >= INTRO[i][0]) k = i;
+  if (k !== introCap) {
+    introCap = k; $('introTag').textContent = INTRO[k][1]; const tx = $('introText'); tx.innerHTML = INTRO[k][2];
+    tx.classList.remove('type'); void tx.offsetWidth; tx.classList.add('type');
+  }
+  $('intro').classList.toggle('alarm', r.T > 3.6 && r.T < 15.2);
+  if (r.flash) { const f = $('introFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  $('introClock').textContent = '15:0' + Math.min(9, Math.floor(r.T / 2.5)) + ' LIVE';
+  if (r.T >= INTRO_END) endIntro();
 }
 // 뉴스 화면: 앵커 준치 + 현장 화면의 Doge·Snache를 원작 도트로 그려요
 const SPR = {
@@ -249,7 +263,7 @@ function drawSpr(g, grid, pal, x0, y0, px, flip) {
   grid.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.' || !pal[c]) return; g.fillStyle = pal[c]; g.fillRect(x0 + (flip ? row.length - 1 - i : i) * px, y0 + j * px, px, px); }));
 }
 function drawNewsTV() {
-  const c = $('newsTV'), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const c = document.createElement('canvas'); c.width = 480; c.height = 270; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const base = { K: '#1b2430', E: '#ffffff', P: '#101010', W: '#ffffff', R: '#e0402a' };
   // 스튜디오
   g.fillStyle = '#1d3a5c'; g.fillRect(0, 0, 480, 270); g.fillStyle = '#142943'; for (let k = 0; k < 8; k++) g.fillRect(k * 64, 0, 30, 180);
@@ -264,6 +278,7 @@ function drawNewsTV() {
   drawSpr(g, SPR.SNAKE, { ...base, C: '#6aa84f', A: '#e6e29a', D: '#4a7637', H: '#97c284' }, 392, 116, 4, true);
   g.fillStyle = '#e0402a'; g.fillRect(262, 22, 56, 18); g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.fillText('● LIVE', 268, 36);
   g.fillStyle = '#fff'; g.font = 'bold 13px system-ui'; g.fillText('건우시 상공 · 현장', 300, 192);
+  $('newsImg').src = c.toDataURL();
 }
 function bagIds() { return cur === 'house' ? P.inv.map(it => it.id) : P.bag; }
 function renderInv() {
@@ -374,6 +389,7 @@ $('btnSkip').onclick = () => endCut();
 
 // ════════ 벙커 ════════
 function enterBunker(prev) {
+  P.inBunker = false; P.dead = false; // 벙커 안에서는 다시 자유롭게 움직여요
   moveCharsTo(BK); P.ch.root.visible = true; for (const b of bots.values()) b.ch.root.visible = true;
   if (prev === 'outside') { // 탐사에서 돌아옴: 사다리 아래에 내려와요
     P.x = 0; P.z = 1.6; P.y = 0; P.vy = 0; P.face = Math.PI; cam.yaw = 0; cam.pitch = 0.35; cam.dist = 3.6;
@@ -471,6 +487,7 @@ const keys = new Set();
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   keys.add(e.code);
+  if (introOn) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') endIntro(); return; }
   if (cur === 'select') {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { selIdx = (selIdx + 1) % CHARS.length; renderInfo(); }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') { selIdx = (selIdx + CHARS.length - 1) % CHARS.length; renderInfo(); }
@@ -490,20 +507,28 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 function jump() { if (P.y > P.gnd + 0.001 || P.inBunker) return; P.vy = P.def.id === 'gtong' ? 5.4 : 6.4; P.resting = false; }
-let dragging = false;
-const canLook = () => PLAY.includes(cur) && cur !== 'cut';
+// 마우스: 3인칭에선 커서 그대로 — 드래그로 시점 회전, 짧게 클릭하면 행동(던지기·휘두르기).
+// 1인칭(휠로 끝까지 당기기)일 때만 클릭하면 커서가 고정돼요.
+let dragging = false, ldown = null;
+const canLook = () => PLAY.includes(cur) && cur !== 'cut' && !introOn;
+const locked = () => document.pointerLockElement === canvas;
+const act = () => { if (cur === 'house') throwOne(); else swing(); };
 canvas.addEventListener('mousedown', e => {
   if (!canLook()) return;
-  if (e.button === 0) { if (document.pointerLockElement === canvas) { if (cur === 'house') throwOne(); else swing(); } else canvas.requestPointerLock?.(); }
+  if (e.button === 0) {
+    if (cam.dist < 1) { if (locked()) act(); else canvas.requestPointerLock?.(); }
+    else ldown = { moved: 0 };
+  }
   if (e.button === 2) dragging = true;
 });
-addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mouseup', e => { if (e.button === 0 && ldown && ldown.moved < 6 && canLook()) act(); ldown = null; if (e.button === 2) dragging = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
   if (!canLook()) return;
-  if (document.pointerLockElement === canvas || dragging) { cam.yaw -= e.movementX * 0.0032; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + e.movementY * 0.0028)); }
+  if (ldown) ldown.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (locked() || dragging || (ldown && ldown.moved >= 6)) { cam.yaw -= e.movementX * 0.0032; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + e.movementY * 0.0028)); }
 });
-canvas.addEventListener('wheel', e => { if (!canLook()) return; e.preventDefault(); cam.dist = Math.max(0, Math.min(12, cam.dist + Math.sign(e.deltaY) * 0.45)); }, { passive: false });
+canvas.addEventListener('wheel', e => { if (!canLook()) return; e.preventDefault(); const was = cam.dist; cam.dist = Math.max(0, Math.min(12, cam.dist + Math.sign(e.deltaY) * 0.45)); if (cam.dist >= 1 && locked()) document.exitPointerLock(); if (was >= 1 && cam.dist < 1) toast('👁 1인칭 — 화면을 클릭하면 마우스가 고정돼요 (Esc 해제)'); }, { passive: false });
 // 터치: 한 손가락 드래그로 시점 회전 (모바일 조작은 다음 단계)
 let tp = null;
 canvas.addEventListener('touchstart', e => { if (canLook()) tp = e.touches[0]; }, { passive: true });
@@ -563,7 +588,7 @@ function updatePlay(t, dt) {
   if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fx; mz += fz; } if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fx; mz -= fz; }
   if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rx; mz += rz; } if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rx; mz -= rz; }
   const len = Math.hypot(mx, mz), menuOpen = !$('menu').classList.contains('hide') || !$('bm').classList.contains('hide');
-  P.moving = len > 0 && !menuOpen && !newsOn && !P.inBunker;
+  P.moving = len > 0 && !menuOpen && !introOn && !P.inBunker;
   if (P.moving) {
     mx /= len; mz /= len;
     const sp = P.def.speed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.55 : 1) * dt, r = 0.32;
@@ -613,7 +638,7 @@ function updatePlay(t, dt) {
   $('prompt').classList.toggle('hide', !tip); if (tip) $('prompt').innerHTML = tip;
   $('status').classList.toggle('hide', !P.resting); if (P.resting) $('status').textContent = '💤 휴식 중 — 마나 회복 +' + (P.def.manaRegen + 15) + '/초';
   if (cur === 'house') {
-    if (!newsOn) prepLeft -= dt; const s = Math.max(0, Math.ceil(prepLeft));
+    if (!introOn) prepLeft -= dt; const s = Math.max(0, Math.ceil(prepLeft));
     $('timerN').textContent = s; $('timer').classList.toggle('hurry', s <= 10);
     if (prepLeft <= 0) go('cut');
   }
@@ -626,9 +651,9 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now;
   const s = scenes[cur];
   if (cur === 'cut') updateCut(t, dt);
-  else { s.update(t, dt); if (PLAY.includes(cur) && P.ch) updatePlay(t, dt); }
+  else { s.update(t, dt); if (PLAY.includes(cur) && P.ch) updatePlay(t, dt); if (introOn && cur === 'house') updateIntro(dt); }
   renderer.render(s.scene, s.camera);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__gir = { go, P, cam, scenes, party, bots, surv, get cur() { return cur; }, setPrep(v) { prepLeft = v; } }; // 테스트·디버그용
+window.__gir = { go, P, cam, scenes, party, bots, surv, get cur() { return cur; }, setPrep(v) { prepLeft = v; }, get introOn() { return introOn; }, endIntro }; // 테스트·디버그용

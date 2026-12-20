@@ -38,12 +38,12 @@ function bunkerDoor(parent, x, z, lamp = 'red') {
 export const ROOM = { x0: -8, x1: 8, z0: -5, z1: 5, h: 3.6 };
 export function makeBunkerScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#050506'); scene.fog = new THREE.Fog('#050506', 10, 26);
-  scene.add(new THREE.HemisphereLight(0xffd2a0, 0x1a1410, 0.3));
+  scene.background = new THREE.Color('#2a2622'); scene.fog = new THREE.Fog('#2a2622', 14, 30);
+  const hemi = new THREE.HemisphereLight(0xfff0dc, 0x7a6e5c, 1.05); scene.add(hemi);
   const W = ROOM.x1 - ROOM.x0, D = ROOM.z1 - ROOM.z0;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), texMat(CONCRETE(), W, D, '#a7a39a')); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), texMat(CONCRETE(), W, D, '#d2cabb')); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), texMat(METAL(), W / 2, D / 2, '#6a6e72')); ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.h; scene.add(ceil);
-  const wallMat = texMat(CONCRETE(), W, ROOM.h * 1.5, '#b0aaa0');
+  const wallMat = texMat(CONCRETE(), W, ROOM.h * 1.5, '#efe4cf');
   const walls = [
     [W, 0, -5, 0], [W, 0, 5, Math.PI], [D, -8, 0, Math.PI / 2], [D, 8, 0, -Math.PI / 2],
   ].map(([w, x, z, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, ROOM.h), wallMat); m.position.set(x, ROOM.h / 2, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); return m; });
@@ -123,7 +123,7 @@ export function makeBunkerScene() {
     doorOpen: 0, doorY: 0,
     update(t, dt = 0.016) {
       if (this.flashT > 0) this.flashT -= dt;
-      lamps.forEach((l, i) => { l.intensity = 9 * this.powerK * (1 + this.flashT * 0.8) * (Math.random() < 0.015 ? 0.3 : 1) * (0.95 + Math.sin(t * 7 + i) * 0.04); });
+      lamps.forEach((l, i) => { l.intensity = 14 * this.powerK * (1 + this.flashT * 0.8) * (Math.random() < 0.015 ? 0.3 : 1) * (0.95 + Math.sin(t * 7 + i) * 0.04); });
       // 출발하면 문이 잠깐 위로 열렸다가 다시 닫혀요
       if (this.doorOpen > 0) this.doorOpen -= dt;
       const want = this.doorOpen > 0 ? 2.3 : 0; this.doorY += (want - this.doorY) * Math.min(1, dt * 2.5);

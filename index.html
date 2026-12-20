@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e0f10">
+<meta name="theme-color" content="#07111f">
 <title>GUNWOO IS RESIDENT</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
@@ -15,16 +15,16 @@
 <!-- 시작 화면 -->
 <section id="scr-start" class="scr">
   <div class="start-box">
-    <div class="tag">3D SURVIVAL · 1~4 PLAYERS</div>
+    <div class="tag">건우대전쟁 외전 · 3D SURVIVAL · 1~4 PLAYERS</div>
     <h1 class="logo">GUNWOO<br>IS RESIDENT</h1>
-    <p class="sub">건우대전쟁 주민들과 파티를 모아 탐사를 떠나요.</p>
+    <p class="sub">Doge와 Snache가 UFO를 타고 돌아왔다!<br>준치·건우통·에너지원·도라지 과자맨과 벙커에서 7일을 버텨라.</p>
     <label class="nick">닉네임 <input id="nick" maxlength="12" placeholder="닉네임 (최대 12자)" autocomplete="off"></label>
     <div class="col">
       <button id="btnStart" class="primary">게임 시작</button>
       <button id="btnHow">조작법</button>
     </div>
   </div>
-  <div class="ver">VERSION 3D-0.6 · PROTOTYPE · 서버 연결 전</div>
+  <div class="ver">VERSION 3D-0.7 · PROTOTYPE · 서버 연결 전</div>
 </section>
 
 <!-- 캐릭터 선택 -->
@@ -48,9 +48,18 @@
   <div id="status" class="hide"></div>
   <div id="help">WASD 이동 · Shift 달리기 · 마우스 시점 (화면 클릭 시 고정, Esc 해제) · 휠 줌 · Space 점프 · E 상호작용 · Q·좌클릭 던지기(집)·공격(밖) · Enter 채팅</div>
   <div id="crosshair" class="hide"></div>
-  <div id="timer"><span>⏱ <b id="timerN">60</b>초</span><span class="st2"><i id="timerLbl">🕳 벙커에 넣은 아이템</i> <b id="stashN">0</b></span><button id="btnEvac">지금 대피하기</button></div>
+  <div id="timer"><span id="timeSpan">⏱ <b id="timerN">60</b>초</span><span class="st2"><i id="timerLbl">🕳 벙커에 넣은 아이템</i> <b id="stashN">0</b></span><button id="btnEvac">지금 대피하기</button></div>
   <div id="inv"></div>
   <div id="hurt"></div>
+  <div id="news" class="hide">
+    <div class="tv">
+      <div class="tvtop"><b class="gwn">GWN</b><span>건우뉴스</span><i id="newsTag">🔴 긴급 속보</i><span class="live">● LIVE</span></div>
+      <canvas id="newsTV" width="480" height="270"></canvas>
+      <p id="newsText"></p>
+      <div class="ticker"><span>속보 · 건우시 상공에 UFO 수백 대 · Doge·Snache 무리 상륙 · 주민들은 즉시 지하 벙커로 대피하십시오 · 지도와 무기를 챙기세요 · 건우대전쟁 이후 최대 위기 ·</span></div>
+      <div class="tvbtn"><button id="newsSkip">건너뛰기</button><button id="newsNext" class="primary">다음 ▶</button></div>
+    </div>
+  </div>
   <div id="bunkerBar"><span>📅 <b id="bbDay">1일차</b> <small id="bbGoal">/ 7일</small></span><span>⚡ 전력 <b id="bbPow">80%</b></span><span>🚪 문 <b id="bbDoor">100</b></span><span>🍽 식량 <b id="bbFood">0</b></span></div>
   <div id="cutUI"><div id="cutText"></div><button id="btnSkip">건너뛰기 ▶</button></div>
   <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Enter로 채팅" autocomplete="off"></div>

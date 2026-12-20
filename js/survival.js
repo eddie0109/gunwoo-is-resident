@@ -1,6 +1,7 @@
 // GUNWOO IS RESIDENT 3D — 벙커 생존 (서버 없이 이 브라우저 안에서만)
 // 보관함(먹기·마시기·치료) · 발전기(연료) · 제작대(조합) · 침대(하룻밤 → 식량 소비·외계인 야간 습격) · 지도(목표: 7일 버티기)
 import { ITEMS, USE } from './items.js';
+import { ZONES } from './outside.js';
 
 const $ = id => document.getElementById(id);
 const GOAL_DAYS = 7;
@@ -13,40 +14,60 @@ const RECIPES = [
 ];
 const RADIO = ['…치직… 북쪽 숲에 외계인 둥지가… 치직…', '…생존자 여러분, 7일만 버티면 구조대가… 치직…', '…밤에는 문을 단단히… 치직…', '…오염된 물은 마시지 마세요… 치직…'];
 
-export function createSurvival({ toast, P, bunker, crew, onWin }) {
+export function createSurvival({ toast, P, bunker, crew, onWin, onBag }) {
   const S = { day: 1, power: 80, door: 100, stash: [], crafted: {}, over: false, explored: false };
-  const count = id => S.stash.filter(x => x === id).length;
-  const take = (id, n = 1) => { for (let k = 0; k < n; k++) { const i = S.stash.indexOf(id); if (i >= 0) S.stash.splice(i, 1); } };
-  const refresh = () => { bunker.showItems(S.stash); renderBar(); };
+  // 보관함(S.stash) + 내 가방(P.bag) 둘 다 셉니다. 쓸 때는 보관함 것부터.
+  const cntS = id => S.stash.filter(x => x === id).length, cntB = id => P.bag.filter(x => x === id).length;
+  const count = id => cntS(id) + cntB(id);
+  const take = (id, n = 1, from) => { for (let k = 0; k < n; k++) { const a = from === 'bag' ? P.bag : from === 'stash' ? S.stash : (S.stash.includes(id) ? S.stash : P.bag), i = a.indexOf(id); if (i >= 0) a.splice(i, 1); } };
+  const refresh = () => { bunker.showItems(S.stash); renderBar(); onBag?.(); };
   function renderBar() {
     $('bbDay').textContent = `${S.day}일차`; $('bbGoal').textContent = `/ ${GOAL_DAYS}일`;
     $('bbPow').textContent = Math.round(S.power) + '%'; $('bbPow').parentElement.classList.toggle('bad', S.power < 20);
     $('bbDoor').textContent = Math.round(S.door); $('bbDoor').parentElement.classList.toggle('bad', S.door < 30);
-    $('bbFood').textContent = S.stash.filter(id => USE[id]?.food).length;
+    $('bbFood').textContent = [...S.stash, ...P.bag].filter(id => USE[id]?.food).length;
   }
   // ── 공용 모달
   function modal(title, html, bind) { $('bmTitle').textContent = title; $('bmBody').innerHTML = html; $('bm').classList.remove('hide'); bind?.(); }
   const close = () => $('bm').classList.add('hide');
   $('bmClose').onclick = close;
 
-  // ── 보관함
-  function openStash() {
-    const ids = [...new Set(S.stash)];
-    const rows = ids.map(id => {
-      const u = USE[id], fx = u ? [u.hp && `HP +${u.hp}`, u.ct && `오염도 ${u.ct}`, u.fuel && `전력 +${u.fuel}%`].filter(Boolean).join(' · ') : '제작 재료';
-      return `<div class="brow"><span class="bico">${ITEMS[id].emoji}</span><span class="bname">${ITEMS[id].name} <b>×${count(id)}</b><small>${fx}</small></span>${u ? `<button data-use="${id}">${u.verb}</button>` : ''}</div>`;
-    }).join('') || '<p class="fnote">보관함이 비어 있어요.</p>';
-    modal(`📦 보관함 (${S.stash.length}개)`, rows, () => $('bmBody').querySelectorAll('[data-use]').forEach(b => b.onclick = () => { useItem(b.dataset.use); openStash(); }));
+  // ── 보관함 + 내 가방
+  const fxOf = id => { const u = USE[id], w = ITEMS[id].weapon; return w ? `무기 · 데미지 ×${w.mul}` : id === 'map' ? '탐사 지역을 고를 수 있어요' : u ? [u.hp && `HP +${u.hp}`, u.ct && `오염도 ${u.ct}`, u.fuel && `전력 +${u.fuel}%`].filter(Boolean).join(' · ') : '제작 재료'; };
+  function rows(list, from) {
+    return [...new Set(list)].map(id => {
+      const n = list.filter(x => x === id).length, u = USE[id], w = ITEMS[id].weapon;
+      const btns = (u ? `<button data-use="${id}" data-from="${from}">${u.verb}</button>` : '') + (w && from === 'bag' ? `<button data-eq="${id}">장착</button>` : '') +
+        (from === 'stash' ? `<button data-mv="${id}" data-from="stash">🎒 챙기기</button>` : `<button data-mv="${id}" data-from="bag">📦 보관</button>`);
+      return `<div class="brow"><span class="bico">${ITEMS[id].emoji}</span><span class="bname">${ITEMS[id].name} <b>×${n}</b><small>${fxOf(id)}</small></span>${btns}</div>`;
+    }).join('');
   }
-  function useItem(id) {
-    const u = USE[id]; if (!u || !count(id)) return;
-    if (u.fuel) { if (S.power >= 100) { toast('전력이 이미 가득해요'); return; } S.power = Math.min(100, S.power + u.fuel); toast(`⚡ 발전기 전력 ${Math.round(S.power)}%`); }
+  function openStash() {
+    const wp = P.weapon ? `<div class="brow eq"><span class="bico">${ITEMS[P.weapon].emoji}</span><span class="bname">장착 중: ${ITEMS[P.weapon].name}<small>휘두르기 데미지 ×${ITEMS[P.weapon].weapon.mul}</small></span><button data-uneq="1">해제</button></div>` : '<p class="fnote">🗡 장착한 무기가 없어요. 가방에 무기가 있으면 장착하세요.</p>';
+    modal(`📦 보관함 ${S.stash.length}개 · 🎒 가방 ${P.bag.length}/${P.def.inv}`,
+      `<h4 class="bh">🗡 무기</h4>${wp}<h4 class="bh">🎒 내 가방 <small>(밤에 문이 뚫려도 가방은 안전해요)</small></h4>${rows(P.bag, 'bag') || '<p class="fnote">가방이 비어 있어요.</p>'}<h4 class="bh">📦 벙커 보관함</h4>${rows(S.stash, 'stash') || '<p class="fnote">보관함이 비어 있어요.</p>'}`,
+      () => {
+        const q = sel => $('bmBody').querySelectorAll(sel);
+        q('[data-use]').forEach(b => b.onclick = () => { useItem(b.dataset.use, b.dataset.from); openStash(); });
+        q('[data-mv]').forEach(b => b.onclick = () => {
+          const id = b.dataset.mv;
+          if (b.dataset.from === 'stash') { if (P.bag.length >= P.def.inv) { toast(`가방이 꽉 찼어요 (${P.def.inv}칸)`); return; } take(id, 1, 'stash'); P.bag.push(id); }
+          else { take(id, 1, 'bag'); S.stash.push(id); }
+          refresh(); openStash();
+        });
+        q('[data-eq]').forEach(b => b.onclick = () => { const id = b.dataset.eq; take(id, 1, 'bag'); if (P.weapon) P.bag.push(P.weapon); P.weapon = id; toast(`${ITEMS[id].emoji} ${ITEMS[id].name} 장착!`); refresh(); openStash(); });
+        q('[data-uneq]').forEach(b => b.onclick = () => { if (P.bag.length >= P.def.inv) S.stash.push(P.weapon); else P.bag.push(P.weapon); P.weapon = null; refresh(); openStash(); });
+      });
+  }
+  function useItem(id, from) {
+    const u = USE[id]; if (!u || !(from === 'bag' ? cntB(id) : from === 'stash' ? cntS(id) : count(id))) return false;
+    if (u.fuel) { if (P.where !== 'bunker') { toast('발전기는 벙커 안에 있어요'); return false; } if (S.power >= 100) { toast('전력이 이미 가득해요'); return false; } S.power = Math.min(100, S.power + u.fuel); toast(`⚡ 발전기 전력 ${Math.round(S.power)}%`); }
     else {
-      if (u.hp && P.hp >= P.def.hp && !u.ct) { toast('HP가 이미 가득해요'); return; }
+      if (u.hp && P.hp >= P.def.hp && !u.ct) { toast('HP가 이미 가득해요'); return false; }
       if (u.hp) P.hp = Math.min(P.def.hp, P.hp + u.hp); if (u.ct) P.ct = Math.max(0, P.ct + u.ct);
       toast(`${ITEMS[id].emoji} ${ITEMS[id].name} 사용! ` + [u.hp && `HP +${u.hp}`, u.ct && `오염도 ${u.ct}`].filter(Boolean).join(' · '));
     }
-    take(id); refresh();
+    take(id, 1, from); refresh(); return true;
   }
   // ── 발전기
   function openGenerator() {
@@ -76,7 +97,8 @@ export function createSurvival({ toast, P, bunker, crew, onWin }) {
   // ── 지도 / 무전
   function openMap() {
     modal('🗺 생존 일지', `<p><b>${S.day}일차</b> — 목표: <b>${GOAL_DAYS}일</b> 동안 버티면 구조대가 와요.</p>
-      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li><li>🪜 해치로 올라가면 하루 한 번 바깥을 <b>탐사</b>할 수 있어요 (90초). 외계인을 조심하세요!</li></ul>
+      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li><li>🪜 해치로 올라가면 하루 한 번 바깥을 <b>탐사</b>할 수 있어요. Doge·Snache를 조심하세요!</li></ul>
+      <p>🗺 지도: ${count('map') ? '<b>있음</b> — 탐사 지역을 고를 수 있어요 (' + Object.values(ZONES).map(z => z.name).join(' · ') + ')' : '없음 — 무너진 동네만 갈 수 있어요'}</p>
       ${S.crafted.walkie ? `<p class="fnote">📡 ${RADIO[S.day % RADIO.length]}</p>` : '<p class="fnote">무전기를 만들면 바깥 소식을 들을 수 있어요.</p>'}`);
   }
   // ── 하룻밤 자기
@@ -99,7 +121,7 @@ export function createSurvival({ toast, P, bunker, crew, onWin }) {
       S.door -= dmg; log.push(`👽 외계인이 문을 두드렸어요! 문 내구도 -${dmg}${S.crafted.walkie ? ' (무전기로 미리 대비)' : ''}`);
       if (S.door <= 0) {
         const lost = Math.ceil(S.stash.length * 0.3); for (let k = 0; k < lost; k++) S.stash.splice(Math.floor(Math.random() * S.stash.length), 1);
-        S.door = 30; P.hp = Math.max(1, P.hp - 30); log.push(`💥 문이 뚫렸어요! 아이템 ${lost}개를 빼앗기고 HP -30. 문을 겨우 다시 막았어요`);
+        S.door = 30; P.hp = Math.max(1, P.hp - 30); log.push(`💥 문이 뚫렸어요! 보관함 아이템 ${lost}개를 빼앗기고 HP -30 (가방은 무사). 문을 겨우 다시 막았어요`);
       }
     } else log.push('🌙 조용한 밤이었어요');
     // 회복
@@ -117,11 +139,16 @@ export function createSurvival({ toast, P, bunker, crew, onWin }) {
     S, openStash, openGenerator, openCraft, openMap, sleep, close,
     start(stash) { Object.assign(S, { day: 1, power: 80, door: 100, stash: [...stash], crafted: {}, over: false, explored: false }); refresh(); },
     modal, refresh,
-    addLoot(ids) { S.stash.push(...ids); S.explored = true; refresh(); },
+    addLoot(ids) { S.stash.push(...ids); refresh(); },
+    useItem, count,
     // 해치: 하루 한 번 바깥 탐사
     hatch(onGo) {
       if (S.explored) { modal('🪜 해치', '<p>오늘은 이미 밖에 다녀왔어요.</p><p class="fnote">밤에 자고 나면 내일 다시 나갈 수 있어요.</p>'); return; }
-      modal('🪜 바깥 탐사', `<p>해치를 열고 무너진 동네를 뒤져 볼까요?</p><ul class="blist"><li>⏱ <b>90초</b> 안에 해치로 돌아와 <kbd>E</kbd>를 누르면 챙긴 아이템이 모두 보관함에 들어가요.</li><li>☣ 밖은 오염돼 있어 오염도가 계속 올라요.</li><li>👽 외계인이 쫓아와요. <b>좌클릭</b>으로 휘둘러 물리쳐요 (마나 10).</li><li>💀 쓰러지거나 시간이 다 되면 들고 있던 것을 잃어요.</li></ul><button id="bmGo" class="primary">탐사 나가기</button>`, () => $('bmGo').onclick = () => { close(); onGo(); });
+      const map = count('map') > 0;
+      const zb = Object.entries(ZONES).map(([k, z]) => { const ok = map || k === 'town'; return `<div class="brow zone"><span class="bname">${z.name}<small>${z.desc}</small></span><button data-zone="${k}" class="${ok ? 'primary' : ''}" ${ok ? '' : 'disabled'}>${ok ? '출발' : '🔒 지도 필요'}</button></div>`; }).join('');
+      modal('🪜 바깥 탐사', `<p>어디로 가 볼까요? ${map ? '🗺 지도가 있어서 지역을 고를 수 있어요!' : '<small class="fnote">지도가 있으면 다른 지역도 갈 수 있어요.</small>'}</p>${zb}
+        <ul class="blist"><li>시간 제한은 없어요. 해치로 돌아와 <kbd>E</kbd>를 누르면 벙커로 들어가요 — 챙긴 건 가방에 그대로!</li><li>☣ 밖은 오염돼 있어 오염도가 천천히 올라요. 가방의 물·음식은 숫자키 <kbd>1</kbd>~<kbd>9</kbd>로 바로 써요.</li><li>🐶 Doge · 🐍 Snache 가 쫓아와요. <b>좌클릭</b>으로 휘둘러요 (마나 10, 무기를 들면 더 세게).</li><li>💀 쓰러지면 가방에 든 것을 잃어요.</li></ul>`,
+        () => $('bmBody').querySelectorAll('[data-zone]').forEach(b => b.onclick = () => { S.explored = true; close(); onGo(b.dataset.zone); }));
     },
     door() { toast(`🚪 벙커 문 내구도 ${Math.round(S.door)} — 밤마다 외계인이 두드려요. 제작대에서 보강할 수 있어요`); },
     update(dt) { // 깨어 있는 동안: 전력이 천천히 닳고, 전력이 없으면 오염도가 올라요

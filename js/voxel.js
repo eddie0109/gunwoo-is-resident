@@ -220,6 +220,52 @@ function buildEnergy() {
   c.parts.orbit = orbit; c.parts.light = light; c.float = true;
   return c;
 }
+// ── 건우대전쟁 적: Doge·Snache (원작 06b-enemy-art의 도트, 오른쪽=앞(+z)을 봐요). 옆에서 보면 원작 그대로.
+export const ENEMY_GRID = {
+  doge: ["..........KK..", ".........KAK..", "....KKKKKKAAK.", "...KHHCCCCCCK.", "..KHCCCCCEPCKK", "..KCCCCCCCCCWK", "KKKCCCCCCCCKPK", "KCKCCCCCCCCCK.", ".KCCCCDDCCCK..", "..KCCCCCCCCK..", "..KCDKKKKDCK..", "..KKK....KKK.."],
+  snache: ["..........KKKK..", ".........KCCEPK.", "........KCCCCCWK", "........KCCKKKKR", "..KKKK..KCCK...R", ".KCHHCK.KCCK....", "KCCAACCKKCCK....", "KCCKKCCCCCK.....", "KDCK.KDDDK......", ".KK...KKK......."],
+};
+export const ENEMY_COL = { doge: ['#e8e0c8', '#b08a4a'], snache: ['#6aa84f', '#e6e29a'] };
+const XPAL = { W: '#ffffff', R: '#e0402a', Y: '#ffd84a' };
+function sideModel(grid, { px, maxW, ratio, col, acc, legRows = 99, part, pivots }) {
+  const pal = { ...cp(col, acc), ...XPAL, E: PAL.E, P: PAL.P }, G = strip(grid), mid = Math.floor(G.w / 2);
+  const ext = []; for (let i = 0; i < G.w; i++) { let t = -1, b = -1; for (let j = 0; j < G.n; j++) if (G.raw(i, j) !== '.') { if (t < 0) t = j; b = j; } ext.push([t, b]); }
+  return voxelModel({
+    px, box: [-5, 5, 0, G.n, -mid, G.w - mid], outline: 0.35,
+    fill(x, y, z) {
+      const i = z + mid, j = G.n - 1 - y, c = G.get(i, j); if (c === '.') return null;
+      const ax = Math.abs(x + 0.5);
+      if (j >= legRows) { if (ax < 0.6 || ax > 2.2) return null; return c === 'K' ? pal.D : pal[c] || pal.C; } // 다리: 좌우 두 개씩
+      const [t, b] = ext[i], yc = (t + b) / 2, hh = (b - t) / 2 + 0.5, r = Math.abs(j - yc) / (hh + 0.4);
+      const half = Math.max(0.5, Math.min(maxW, hh * ratio) * Math.sqrt(Math.max(0, 1 - r * r)));
+      if (ax > half) return null;
+      if ((c === 'E' || c === 'P') && ax < half - 1.1) return pal.C;  // 눈은 겉면에만
+      if (c === 'K') return pal.D;
+      return pal[c] || pal.C;
+    },
+    part: part ? (x, y, z) => part(z + mid, G.n - 1 - y) : undefined, pivots,
+  });
+}
+export function buildEnemy(id) {
+  const [col, acc] = ENEMY_COL[id];
+  let c;
+  if (id === 'doge') c = sideModel(ENEMY_GRID.doge, { px: 0.085, maxW: 3.2, ratio: 0.75, col, acc, legRows: 10,
+    part: (i, j) => j >= 10 ? (i >= 7 ? 'legF' : 'legB') : 'body', pivots: { legF: [0, 2, 3], legB: [0, 2, -4] } });
+  else c = sideModel(ENEMY_GRID.snache, { px: 0.08, maxW: 2.2, ratio: 0.8, col, acc,
+    part: (i, j) => (i >= 8 && j <= 4) ? 'head' : 'body', pivots: { head: [0, 5, 2] } });
+  c.id = id;
+  c.animate = (t, moving, atk) => {
+    const p = c.parts, b = p.body, s = Math.sin(t * (moving ? 12 : 3));
+    if (id === 'doge') {
+      b.position.y = moving ? Math.abs(s) * 0.05 : 0; b.rotation.x = atk ? -0.35 : moving ? s * 0.05 : 0;
+      p.legF.rotation.x = moving ? s * 0.6 : 0; p.legB.rotation.x = moving ? -s * 0.6 : 0;
+    } else {
+      b.rotation.y = moving ? Math.sin(t * 9) * 0.25 : Math.sin(t * 2) * 0.08; b.position.y = 0;
+      p.head.rotation.x = atk ? 0.5 : Math.sin(t * 2.5) * 0.08; p.head.position.z = p.head.userData.base.z + (atk ? 0.18 : 0);
+    }
+  };
+  return c;
+}
 const BUILDERS = { junchi: buildJunchi, gtong: buildGtong, energy: buildEnergy, dorag: buildDorag };
 
 // 캐릭터 만들기: { root, parts, height, animate(t, state, k) }

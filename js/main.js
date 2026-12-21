@@ -514,14 +514,14 @@ const canLook = () => PLAY.includes(cur) && cur !== 'cut' && !introOn;
 const locked = () => document.pointerLockElement === canvas;
 const act = () => { if (cur === 'house') throwOne(); else swing(); };
 canvas.addEventListener('mousedown', e => {
-  if (!canLook()) return;
+  if (!canLook() || performance.now() - lastTouch < 900) return;
   if (e.button === 0) {
     if (cam.dist < 1) { if (locked()) act(); else canvas.requestPointerLock?.(); }
     else ldown = { moved: 0 };
   }
   if (e.button === 2) dragging = true;
 });
-addEventListener('mouseup', e => { if (e.button === 0 && ldown && ldown.moved < 6 && canLook()) act(); ldown = null; if (e.button === 2) dragging = false; });
+addEventListener('mouseup', e => { if (performance.now() - lastTouch < 900) { ldown = null; return; } if (e.button === 0 && ldown && ldown.moved < 6 && canLook()) act(); ldown = null; if (e.button === 2) dragging = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
   if (!canLook()) return;
@@ -529,10 +529,36 @@ addEventListener('mousemove', e => {
   if (locked() || dragging || (ldown && ldown.moved >= 6)) { cam.yaw -= e.movementX * 0.0032; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + e.movementY * 0.0028)); }
 });
 canvas.addEventListener('wheel', e => { if (!canLook()) return; e.preventDefault(); const was = cam.dist; cam.dist = Math.max(0, Math.min(12, cam.dist + Math.sign(e.deltaY) * 0.45)); if (cam.dist >= 1 && locked()) document.exitPointerLock(); if (was >= 1 && cam.dist < 1) toast('👁 1인칭 — 화면을 클릭하면 마우스가 고정돼요 (Esc 해제)'); }, { passive: false });
-// 터치: 한 손가락 드래그로 시점 회전 (모바일 조작은 다음 단계)
-let tp = null;
-canvas.addEventListener('touchstart', e => { if (canLook()) tp = e.touches[0]; }, { passive: true });
-canvas.addEventListener('touchmove', e => { if (!canLook() || !tp) return; const t = e.touches[0]; cam.yaw -= (t.clientX - tp.clientX) * 0.006; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + (t.clientY - tp.clientY) * 0.005)); tp = t; }, { passive: true });
+// ── 📱 터치 조작: 왼쪽 조이스틱 이동 · 화면 드래그로 시점 · 버튼으로 행동
+const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+if (TOUCH) document.body.classList.add('touch');
+const joy = { x: 0, y: 0, id: null }, touchRun = { on: false };
+let lastTouch = 0; addEventListener('touchstart', () => { lastTouch = performance.now(); }, { capture: true, passive: true });
+{
+  const base = $('joy'), knob = $('joyK');
+  const set = e => { const r = base.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy), m = R * 0.8; if (d > m) { dx *= m / d; dy *= m / d; } joy.x = dx / m; joy.y = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; };
+  base.addEventListener('pointerdown', e => { e.preventDefault(); joy.id = e.pointerId; base.setPointerCapture(e.pointerId); set(e); });
+  base.addEventListener('pointermove', e => { if (e.pointerId === joy.id) set(e); });
+  const up = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+  base.addEventListener('pointerup', up); base.addEventListener('pointercancel', up);
+  const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (canLook() || id === 'tUse') fn(); });
+  tap('tAct', () => act()); tap('tUse', () => interact()); tap('tJump', () => jump());
+  tap('tRun', () => { touchRun.on = !touchRun.on; $('tRun').classList.toggle('on', touchRun.on); });
+  tap('tView', () => { cam.dist = cam.dist < 1 ? 5 : 0; toast(cam.dist < 1 ? '👁 1인칭 — 화면을 드래그해 둘러보세요' : '🎥 3인칭'); });
+  $('prompt').addEventListener('click', () => { if (TOUCH) interact(); });
+  // 시점: 조이스틱·버튼이 아닌 곳을 끌면 회전 (여러 손가락 중 하나만 따라가요)
+  let look = null;
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !canLook() || look) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  addEventListener('pointermove', e => { if (!look || e.pointerId !== look.id || !canLook()) return; cam.yaw -= (e.clientX - look.x) * 0.006; cam.pitch = Math.max(-0.5, Math.min(1.2, cam.pitch + (e.clientY - look.y) * 0.005)); look.x = e.clientX; look.y = e.clientY; });
+  const lend = e => { if (look && e.pointerId === look.id) look = null; };
+  addEventListener('pointerup', lend); addEventListener('pointercancel', lend);
+  const portrait = matchMedia('(orientation: portrait)');
+  if (TOUCH && portrait.matches) setTimeout(() => toast('📱 가로 화면으로 돌리면 더 편하게 할 수 있어요'), 1500);
+}
+function updateTouchLabels() {
+  if (!TOUCH) return; const a = $('tAct');
+  const lbl = cur === 'house' ? ['🎯', '던지기'] : ['⚔', '공격']; if (a.dataset.l !== lbl[1]) { a.dataset.l = lbl[1]; a.innerHTML = `${lbl[0]}<small>${lbl[1]}</small>`; }
+}
 
 // 메뉴
 function toggleMenu(force) { const m = $('menu'), open = force ?? m.classList.contains('hide'); m.classList.toggle('hide', !open); $('mChar').classList.toggle('hide', cur !== 'lobby'); $('mLobby').classList.toggle('hide', cur === 'lobby'); }
@@ -550,7 +576,8 @@ function swing() {
   if (!arc) arc = new THREE.Mesh(new THREE.RingGeometry(0.35, 1.7, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xb6ff3a, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
   W().scene.add(arc); arc.rotation.set(-Math.PI / 2, 0, P.face - Math.PI / 2);
   arc.visible = true; arc.position.set(P.x, 0.06 + P.y, P.z); arc.material.opacity = 0.55;
-  if (cur === 'outside') { const w = P.weapon ? ITEMS[P.weapon].weapon : { mul: 1, range: 2.0 }, dmg = Math.round(20 * P.def.dmg * w.mul), n = OS.hit(P.x, P.z, P.face, dmg, w.range, onFoeKill); if (n) pop('-' + dmg); }
+  if (cur === 'bunker') { const B = scenes.bunker.dummy; if (Math.hypot(B.x - P.x, B.z - P.z) < 2.2) { scenes.bunker.hitDummy(); surv.trainHit(); } }
+  if (cur === 'outside') { const w = P.weapon ? ITEMS[P.weapon].weapon : { mul: 1, range: 2.0 }, dmg = Math.round(20 * P.def.dmg * w.mul * surv.dmgMul), n = OS.hit(P.x, P.z, P.face, dmg, w.range, onFoeKill); if (n) pop('-' + dmg); }
 }
 // 상호작용 (E)
 function nearest() { let best = null, bd = 1e9; for (const s of W().spots) { const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < (s.r || 1.4) && d < bd) { bd = d; best = s; } } return best; }
@@ -566,6 +593,10 @@ function interact() {
     if (s.id === 'bed') return surv.sleep();
     if (s.id === 'map') return surv.openMap();
     if (s.id === 'door') return surv.door();
+    if (s.id === 'garden') return surv.openGarden();
+    if (s.id === 'radio') return surv.openRadio();
+    if (s.id === 'arcade') return surv.openArcade();
+    if (s.id === 'dummy') return toast('🎯 샌드백 앞에서 클릭(공격)하면 훈련돼요 — 마나 10');
     if (s.id === 'hatch') { if (document.pointerLockElement) document.exitPointerLock(); return surv.hatch(z => { zoneSel = z; go('outside'); }); }
   }
   if (s.id === 'bench' || s.id === 'bed') { P.resting = !P.resting; toast(P.resting ? '💤 쉬는 중… 마나가 빠르게 차요 (움직이면 일어나요)' : '휴식을 멈췄어요'); }
@@ -587,11 +618,12 @@ function updatePlay(t, dt) {
   let mx = 0, mz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) { mx += fx; mz += fz; } if (keys.has('KeyS') || keys.has('ArrowDown')) { mx -= fx; mz -= fz; }
   if (keys.has('KeyD') || keys.has('ArrowRight')) { mx += rx; mz += rz; } if (keys.has('KeyA') || keys.has('ArrowLeft')) { mx -= rx; mz -= rz; }
+  if (joy.x || joy.y) { mx += fx * -joy.y + rx * joy.x; mz += fz * -joy.y + rz * joy.x; }
   const len = Math.hypot(mx, mz), menuOpen = !$('menu').classList.contains('hide') || !$('bm').classList.contains('hide');
   P.moving = len > 0 && !menuOpen && !introOn && !P.inBunker;
   if (P.moving) {
-    mx /= len; mz /= len;
-    const sp = P.def.speed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.55 : 1) * dt, r = 0.32;
+    const jk = joy.x || joy.y ? Math.min(1, len) : 1; mx /= len; mz /= len;
+    const sp = P.def.speed * jk * (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun.on ? 1.55 : 1) * dt, r = 0.32;
     const hitBot = (x, z) => [...bots.values()].some(b => b.ch.root.visible && Math.hypot(b.x - x, b.z - z) < 0.6);
     if (!world.blocked(P.x + mx * sp, P.z, r, P.y) && !hitBot(P.x + mx * sp, P.z)) P.x += mx * sp; if (!world.blocked(P.x, P.z + mz * sp, r, P.y) && !hitBot(P.x, P.z + mz * sp)) P.z += mz * sp;
     const target = Math.atan2(mx, mz); let d = target - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 12);
@@ -643,6 +675,7 @@ function updatePlay(t, dt) {
     if (prepLeft <= 0) go('cut');
   }
   if (cur !== 'lobby') updateHud();
+  updateTouchLabels();
 }
 
 // ── 메인 루프

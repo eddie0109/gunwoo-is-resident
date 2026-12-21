@@ -93,6 +93,33 @@ export function makeBunkerScene() {
   for (const [x, z, c] of [[7.1, 4.1, '#7a3b2e'], [6.3, 4.4, '#3e5a3a'], [-2.8, 4.3, '#5a5f64']]) { const b = new THREE.Group(); b.position.set(x, 0, z); scene.add(b); cube(b, -3, 0, -3, 6, 9, 6, c); cube(b, -3.3, 2, -3.3, 6.6, 0.6, 6.6, '#2a2d31'); cube(b, -3.3, 7, -3.3, 6.6, 0.6, 6.6, '#2a2d31'); solid(x - 0.35, z - 0.35, x + 0.35, z + 0.35); }
   for (const [x, z] of [[1.6, -4.3], [2.4, -4.4], [-2.2, -4.3]]) { const b = new THREE.Group(); b.position.set(x, 0, z); scene.add(b); cube(b, -3.5, 0, -3.5, 7, 6, 7, '#8a6a3a'); cube(b, -3.5, 2.6, -3.6, 7, 0.8, 7.2, '#5e4826'); solid(x - 0.35, z - 0.35, x + 0.35, z + 0.35); }
 
+  // 🌱 텃밭 상자 (남쪽 벽) — 밤마다 자라요
+  const garden = new THREE.Group(); garden.position.set(-0.5, 0, 4.45); scene.add(garden);
+  cube(garden, -13, 0, -4, 26, 5, 8, '#6b4424'); cube(garden, -12.5, 5, -3.5, 25, 0.5, 7, '#4a3020');
+  const growLamp = cube(garden, -12, 24, -2, 24, 1, 3, '#ff7ad9', '#ff5ac8'); cube(garden, -12, 5, -0.5, 0.6, 19, 0.6, '#59616a'); cube(garden, 11.4, 5, -0.5, 0.6, 19, 0.6, '#59616a');
+  const sprouts = []; for (let i = 0; i < 5; i++) { const sp = new THREE.Group(); sp.position.set((-10 + i * 5) * V, 0.55, 0); garden.add(sp); cube(sp, -0.4, 0, -0.4, 0.8, 4, 0.8, '#3f9a3a'); cube(sp, -2, 3, -1, 4, 1.4, 2, '#5bd04a'); cube(sp, -1.2, 4.4, -1.2, 2.4, 2.4, 2.4, '#7fe060'); cube(sp, -1, 6.8, -1, 2, 2, 2, '#ff6a4a'); sp.visible = false; sprouts.push(sp); }
+  for (const m of [growLamp]) m.material = m.material.clone();
+  solid(-1.9, 4.0, 0.9, 5); spots.push({ id: 'garden', x: -0.5, z: 3.5, label: '🌱 텃밭 돌보기' });
+  // 📡 무전 송신기 (동쪽 벽, 지도 북쪽)
+  const radio = new THREE.Group(); radio.position.set(7.3, 0, -1.2); radio.rotation.y = -Math.PI / 2; scene.add(radio);
+  cube(radio, -6, 0, -4, 12, 8, 7, '#5a4a3a'); cube(radio, -5, 8, -3, 10, 6, 5, '#59616a'); cube(radio, -4, 9, 2, 5, 4, 0.3, '#1b2430');
+  const radioLamp = cube(radio, 2, 11, 2, 1.4, 1.4, 0.4, '#5dff7a', '#5dff7a'); cube(radio, 3.6, 9, 2, 1.2, 1.2, 0.5, '#e8c12a');
+  cube(radio, 3, 14, -1, 0.6, 14, 0.6, '#bdc3c7');
+  radioLamp.material = radioLamp.material.clone();
+  solid(6.6, -1.9, 8, -0.5); spots.push({ id: 'radio', x: 6.2, z: -1.2, label: '📡 무전 송신기 (보급 요청)' });
+  // 🎯 훈련용 샌드백 (가운데 북쪽) — 휘둘러서 맞히면 힘이 세져요
+  const dummy = new THREE.Group(); dummy.position.set(-2.6, 0, -1.4); scene.add(dummy);
+  cube(dummy, -4, 0, -4, 8, 1, 8, '#3a3f44'); const bag = new THREE.Group(); bag.position.y = 0.1; dummy.add(bag);
+  cube(bag, -0.5, 0, -0.5, 1, 6, 1, '#59616a'); cube(bag, -3, 6, -3, 6, 12, 6, '#c0392b'); cube(bag, -3.2, 10, -3.2, 6.4, 1, 6.4, '#e8c12a'); cube(bag, -2, 18, -2, 4, 4, 4, '#ffd9a8');
+  cube(bag, -1.2, 19.5, 2, 0.8, 0.8, 0.2, '#1b2430'); cube(bag, 0.4, 19.5, 2, 0.8, 0.8, 0.2, '#1b2430');
+  solid(-3, -1.8, -2.2, -1); spots.push({ id: 'dummy', x: -2.6, z: -0.3, r: 1.5, label: '🎯 샌드백 — 클릭(공격)으로 훈련' });
+  // 🕹 건우 오락기 (서쪽 벽 가운데)
+  const arcade = new THREE.Group(); arcade.position.set(-7.55, 0, -0.4); arcade.rotation.y = Math.PI / 2; scene.add(arcade);
+  cube(arcade, -4, 0, -3.5, 8, 16, 7, '#2a4a8a'); cube(arcade, -4, 16, -3.5, 8, 3, 5, '#ffc83d', '#ffb000'); cube(arcade, -3.4, 9, 3.4, 6.8, 5.5, 0.3, '#0b1a2e');
+  const screenM = cube(arcade, -3, 9.4, 3.6, 6, 4.7, 0.1, '#7dff5a', '#3dff6a'); cube(arcade, -4, 6, 3.5, 8, 2.4, 2.5, '#1b2430'); cube(arcade, -2, 8.4, 4.8, 0.8, 1.6, 0.8, '#e0402a'); cube(arcade, 1, 8.4, 4.8, 1, 0.6, 1, '#ffc83d');
+  screenM.material = screenM.material.clone();
+  solid(-8, -1.1, -7.1, 0.3); spots.push({ id: 'arcade', x: -6.6, z: -0.4, label: '🕹 건우 오락기 (외계인 잡기)' });
+
   // 천장 해치 + 사다리 (여기로 뛰어 들어왔어요)
   const HX = -35; // 해치·사다리 x(복셀) — 서쪽으로 비켜 둠
   cube(scene, HX - 8, ROOM.h * 10 - 0.6, 15, 16, 0.6, 16, '#59616a'); cube(scene, HX - 6, ROOM.h * 10 - 0.9, 17, 12, 0.4, 12, '#2a2d31');
@@ -116,6 +143,9 @@ export function makeBunkerScene() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 80);
   return {
     scene, camera, solids, spots, door, lamps, genLamp, blocked, showItems,
+    dummy: { x: -2.6, z: -1.4 }, hitT: 0,
+    setGarden(stage) { sprouts.forEach((sp, i) => { sp.visible = stage > 0; const k = [0, 0.35, 0.7, 1][stage] || 0; sp.scale.set(k, k, k); sp.children[3].visible = stage >= 3; }); },
+    hitDummy() { this.hitT = 1; },
     powerK: 1, flashT: 0,
     setPower(p) { this.powerK = p <= 0 ? 0.1 : p < 15 ? (Math.random() < 0.1 ? 0.2 : 0.8) : 1; },
     flash() { this.flashT = 1; },
@@ -131,6 +161,10 @@ export function makeBunkerScene() {
       const open = this.doorY > 0.05; door.light.color.set(open ? 0x5dff7a : 0xff3b2f); door.lampMesh.material = mat(open ? '#5dff7a' : '#ff3b2f', open ? '#5dff7a' : '#ff3b2f');
       door.light.intensity = 1.2 + Math.max(0, Math.sin(t * 2.6)) * 1.8;
       genLamp.material.emissiveIntensity = Math.sin(t * 5) > 0 ? 1.2 : 0.2;
+      radioLamp.material.emissiveIntensity = Math.sin(t * 3) > 0 ? 1.4 : 0.1; screenM.material.emissiveIntensity = 0.6 + Math.sin(t * 9) * 0.3;
+      growLamp.material.emissiveIntensity = 0.8 + Math.sin(t * 1.5) * 0.2;
+      if (this.hitT > 0) this.hitT = Math.max(0, this.hitT - dt * 1.6);
+      bag.rotation.x = Math.sin(t * 18) * 0.35 * this.hitT; bag.rotation.z = Math.cos(t * 13) * 0.2 * this.hitT;
     },
   };
 }

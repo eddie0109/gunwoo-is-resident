@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
 <title>GUNWOO IS RESIDENT</title>
 <link rel="stylesheet" href="css/style.css">
@@ -24,7 +24,7 @@
       <button id="btnHow">조작법</button>
     </div>
   </div>
-  <div class="ver">VERSION 3D-0.8 · PROTOTYPE · 서버 연결 전</div>
+  <div class="ver">VERSION 3D-0.9 · PROTOTYPE · 서버 연결 전</div>
 </section>
 
 <!-- 캐릭터 선택 -->
@@ -48,6 +48,16 @@
   <div id="status" class="hide"></div>
   <div id="help">WASD 이동 · Shift 달리기 · 드래그 시점 · 휠 줌 (끝까지 당기면 1인칭, 클릭 시 마우스 고정) · Space 점프 · E 상호작용 · Q·클릭 던지기(집)·공격(밖) · Enter 채팅</div>
   <div id="crosshair" class="hide"></div>
+  <div id="touch">
+    <div id="joy"><i id="joyK"></i></div>
+    <div class="tbtns">
+      <button id="tView" class="sm">👁<small>시점</small></button>
+      <button id="tRun" class="sm">🏃<small>달리기</small></button>
+      <button id="tJump">⤴<small>점프</small></button>
+      <button id="tUse">✋<small>상호작용</small></button>
+      <button id="tAct" class="big">⚔<small>공격</small></button>
+    </div>
+  </div>
   <div id="timer"><span id="timeSpan">⏱ <b id="timerN">60</b>초</span><span class="st2"><i id="timerLbl">🕳 벙커에 넣은 아이템</i> <b id="stashN">0</b></span><button id="btnEvac">지금 대피하기</button></div>
   <div id="inv"></div>
   <div id="hurt"></div>
@@ -60,7 +70,7 @@
     <div class="ticker"><span>속보 · 건우시 상공에 UFO 수백 대 · Doge·Snache 무리 상륙 · 주민들은 즉시 지하 벙커로 대피하십시오 · 지도와 무기를 챙기세요 · 건우대전쟁 이후 최대 위기 ·</span></div>
     <button id="introSkip">건너뛰기 ▶▶</button>
   </div>
-  <div id="bunkerBar"><span>📅 <b id="bbDay">1일차</b> <small id="bbGoal">/ 7일</small></span><span>⚡ 전력 <b id="bbPow">80%</b></span><span>🚪 문 <b id="bbDoor">100</b></span><span>🍽 식량 <b id="bbFood">0</b></span></div>
+  <div id="bunkerBar"><span>📅 <b id="bbDay">1일차</b> <small id="bbGoal">/ 7일</small></span><span>💪 <b id="bbTrain">Lv.0</b></span><span>⚡ 전력 <b id="bbPow">80%</b></span><span>🚪 문 <b id="bbDoor">100</b></span><span>🍽 식량 <b id="bbFood">0</b></span></div>
   <div id="cutUI"><div id="cutText"></div><button id="btnSkip">건너뛰기 ▶</button></div>
   <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Enter로 채팅" autocomplete="off"></div>
 </section>
@@ -76,6 +86,7 @@
 <div id="how" class="modal hide"><div class="panel">
   <b class="h">HOW TO PLAY</b>
   <ul>
+    <li>📱 <b>핸드폰</b>: 왼쪽 조이스틱 이동 · 오른쪽 화면 드래그로 시점 · ✋ 상호작용 · ⚔ 공격/던지기 · 👁 1인칭 전환</li>
     <li><kbd>W A S D</kbd> 이동 · <kbd>Shift</kbd> 달리기</li>
     <li>화면을 클릭하면 마우스로 시점 회전 · <kbd>Esc</kbd>로 풀기</li>
     <li>마우스 <kbd>휠</kbd> 줌 · 끝까지 당기면 1인칭</li>

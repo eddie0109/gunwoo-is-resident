@@ -1,6 +1,6 @@
 // GUNWOO IS RESIDENT 3D — 벙커 생존 (서버 없이 이 브라우저 안에서만)
 // 보관함(먹기·마시기·치료) · 발전기(연료) · 제작대(조합) · 침대(하룻밤 → 식량 소비·외계인 야간 습격) · 지도(목표: 7일 버티기)
-import { ITEMS, USE } from './items.js';
+import { ITEMS, USE, ITEM_IDS } from './items.js';
 import { ZONES } from './outside.js';
 
 const $ = id => document.getElementById(id);
@@ -10,12 +10,14 @@ const RECIPES = [
   { id: 'ration', name: '🍲 비상식량', need: { can: 1, bread: 1 }, desc: '통조림과 빵으로 든든한 한 끼. HP +80, 밤 식량 1인분' },
   { id: 'bedroll', name: '🛏 침낭', need: { blanket: 1, rope: 1 }, once: true, desc: '푹 자요. 자고 나면 HP·마나가 가득 차요' },
   { id: 'walkie', name: '📡 무전기', need: { radio: 1, battery: 1 }, once: true, desc: '외계인 접근을 미리 들어요. 야간 습격 피해 절반' },
+  { id: 'purifier', name: '💧 정수 필터', need: { battery: 1, rope: 1 }, tool: 'tools', once: true, desc: '벙커 물을 걸러요. 매일 아침 물병 +1' },
   { id: 'lantern', name: '🏮 충전 랜턴', need: { flash: 1, battery: 1 }, once: true, desc: '불을 아껴 써요. 발전기 전력이 30% 느리게 닳아요' },
 ];
 const RADIO = ['…치직… 북쪽 숲에 외계인 둥지가… 치직…', '…생존자 여러분, 7일만 버티면 구조대가… 치직…', '…밤에는 문을 단단히… 치직…', '…오염된 물은 마시지 마세요… 치직…'];
 
 export function createSurvival({ toast, P, bunker, crew, onWin, onBag }) {
-  const S = { day: 1, power: 80, door: 100, stash: [], crafted: {}, over: false, explored: false };
+  const FRESH = () => ({ day: 1, power: 80, door: 100, stash: [], crafted: {}, over: false, explored: false, garden: 0, drop: 0, radio: { day: 0, tries: 3, f: 50 }, train: { lv: 0, hits: 0 }, arcadeDay: 0, best: 0 });
+  const S = FRESH();
   // 보관함(S.stash) + 내 가방(P.bag) 둘 다 셉니다. 쓸 때는 보관함 것부터.
   const cntS = id => S.stash.filter(x => x === id).length, cntB = id => P.bag.filter(x => x === id).length;
   const count = id => cntS(id) + cntB(id);
@@ -23,13 +25,14 @@ export function createSurvival({ toast, P, bunker, crew, onWin, onBag }) {
   const refresh = () => { bunker.showItems(S.stash); renderBar(); onBag?.(); };
   function renderBar() {
     $('bbDay').textContent = `${S.day}일차`; $('bbGoal').textContent = `/ ${GOAL_DAYS}일`;
+    $('bbTrain').textContent = 'Lv.' + S.train.lv;
     $('bbPow').textContent = Math.round(S.power) + '%'; $('bbPow').parentElement.classList.toggle('bad', S.power < 20);
     $('bbDoor').textContent = Math.round(S.door); $('bbDoor').parentElement.classList.toggle('bad', S.door < 30);
     $('bbFood').textContent = [...S.stash, ...P.bag].filter(id => USE[id]?.food).length;
   }
   // ── 공용 모달
   function modal(title, html, bind) { $('bmTitle').textContent = title; $('bmBody').innerHTML = html; $('bm').classList.remove('hide'); bind?.(); }
-  const close = () => $('bm').classList.add('hide');
+  const close = () => { game = null; $('bm').classList.add('hide'); };
   $('bmClose').onclick = close;
 
   // ── 보관함 + 내 가방
@@ -97,7 +100,7 @@ export function createSurvival({ toast, P, bunker, crew, onWin, onBag }) {
   // ── 지도 / 무전
   function openMap() {
     modal('🗺 생존 일지', `<p><b>${S.day}일차</b> — 목표: <b>${GOAL_DAYS}일</b> 동안 버티면 구조대가 와요.</p>
-      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li><li>🪜 해치로 올라가면 하루 한 번 바깥을 <b>탐사</b>할 수 있어요. Doge·Snache를 조심하세요!</li></ul>
+      <ul class="blist"><li>밤마다 한 사람당 식량 1개를 먹어요 (파티 ${crew()}명). 모자라면 HP가 깎여요.</li><li>밤에 외계인이 문을 공격해요. 문이 부서지면 아이템을 빼앗겨요.</li><li>발전기 전력이 떨어지면 오염도가 올라가요. 물을 마시면 내려가요.</li><li>🌱 텃밭 · 📡 무전 보급 요청 · 🎯 샌드백 훈련 · 🕹 오락기로 하루를 보내 보세요.</li><li>🪜 해치로 올라가면 하루 한 번 바깥을 <b>탐사</b>할 수 있어요. Doge·Snache를 조심하세요!</li></ul>
       <p>🗺 지도: ${count('map') ? '<b>있음</b> — 탐사 지역을 고를 수 있어요 (' + Object.values(ZONES).map(z => z.name).join(' · ') + ')' : '없음 — 무너진 동네만 갈 수 있어요'}</p>
       ${S.crafted.walkie ? `<p class="fnote">📡 ${RADIO[S.day % RADIO.length]}</p>` : '<p class="fnote">무전기를 만들면 바깥 소식을 들을 수 있어요.</p>'}`);
   }
@@ -127,17 +130,84 @@ export function createSurvival({ toast, P, bunker, crew, onWin, onBag }) {
     // 회복
     if (S.crafted.bedroll) { P.hp = P.def.hp; P.mp = P.def.mana; log.push('🛏 침낭에서 푹 자서 HP·마나가 가득 찼어요'); }
     else { P.hp = Math.min(P.def.hp, P.hp + 30); P.mp = P.def.mana; log.push('💤 HP +30, 마나 회복'); }
+    // 아침 일거리
+    if (S.garden > 0 && S.garden < 3) { S.garden++; log.push(S.garden >= 3 ? '🌱 텃밭 채소가 다 자랐어요! 수확하세요' : '🌱 텃밭 새싹이 쑥 자랐어요'); }
+    if (S.crafted.purifier) { S.stash.push('water'); log.push('💧 정수 필터가 물병 1개를 걸러 냈어요'); }
+    if (S.drop) { const got = []; for (let k = 0; k < S.drop; k++) got.push(DROP[Math.floor(Math.random() * DROP.length)]); S.stash.push(...got); S.drop = 0; log.push(`🪂 보급 상자가 해치 위로 떨어졌어요! ${got.map(id => ITEMS[id].emoji).join(' ')} 보관함으로`); }
     S.day++; S.explored = false;
+    bunker.setGarden?.(S.garden);
     refresh();
     if (S.day > GOAL_DAYS) { win(); return; }
     modal(`☀ ${S.day}일차 아침`, `<ul class="blist">${log.map(l => `<li>${l}</li>`).join('')}</ul>`);
     bunker.flash?.();
   }
+  // ── 🌱 텃밭
+  function openGarden() {
+    const st = ['🟫 빈 텃밭', '🌱 새싹 (1/3)', '🌿 자라는 중 (2/3)', '🥬 수확할 때!'][S.garden];
+    const body = S.garden === 0 ? `<p>물병 1개로 씨앗을 심으면 밤마다 자라서 <b>3일째 아침</b>에 채소 2개를 거둘 수 있어요.</p><button id="bmG" class="primary" ${count('water') ? '' : 'disabled'}>💧 물 주고 심기 (물 ${count('water')}개)</button>`
+      : S.garden < 3 ? `<p>잘 자라고 있어요. 자고 일어나면 더 자라요.</p>` : `<p>채소가 탐스럽게 열렸어요!</p><button id="bmG" class="primary">🥬 수확하기 (+2)</button>`;
+    modal('🌱 벙커 텃밭', `<p><b>${st}</b></p>${body}<p class="fnote">🥬 텃밭 채소: HP +25, 밤 식량으로도 먹어요.</p>`, () => { const b = $('bmG'); if (b) b.onclick = () => {
+      if (S.garden === 0) { take('water'); S.garden = 1; toast('🌱 씨앗을 심었어요!'); } else { S.stash.push('veg', 'veg'); S.garden = 0; toast('🥬 채소 2개 수확! 보관함에 넣었어요'); }
+      bunker.setGarden?.(S.garden); refresh(); openGarden(); }; });
+  }
+  // ── 📡 무전 송신기: 주파수를 맞히면 다음 날 아침 보급 상자
+  const DROP = ['can', 'water', 'bread', 'battery', 'medkit', 'gas', 'plank', 'rope'];
+  function openRadio() {
+    const R = S.radio; if (R.day !== S.day) Object.assign(R, { day: S.day, tries: 3, f: 8 + Math.floor(Math.random() * 85), hint: '', done: false });
+    if (S.drop) { modal('📡 무전 송신기', '<p>✅ 보급 요청 완료! <b>내일 아침</b> 보급 상자가 떨어져요.</p>'); return; }
+    if (R.tries <= 0) { modal('📡 무전 송신기', '<p>오늘은 배터리가 다 됐어요… 치직. 내일 다시 시도하세요.</p>'); return; }
+    modal('📡 무전 송신기', `<p>구조 본부 주파수를 찾아 <b>보급 상자</b>를 요청하세요! 남은 시도 <b>${R.tries}</b>번</p>
+      <div class="freq"><input id="fq" type="range" min="0" max="100" value="50"><b id="fqV">50.0 MHz</b></div>
+      <p id="fqH" class="fnote">${R.hint || '다이얼을 돌려 주파수를 맞추고 송신하세요. 오차 ±5 안이면 성공!'}</p>
+      <button id="fqGo" class="primary">📡 송신!</button>`, () => {
+      $('fq').oninput = () => $('fqV').textContent = (+$('fq').value).toFixed(1) + ' MHz';
+      $('fqGo').onclick = () => {
+        const d = +$('fq').value - R.f; R.tries--;
+        if (Math.abs(d) <= 5) { S.drop = S.crafted.walkie ? 4 : 3; toast('📡 "…여기는 구조 본부! 내일 아침 보급품을 떨어뜨리겠다!"'); openRadio(); return; }
+        R.hint = `${Math.abs(d) <= 15 ? '🔥 아주 가까워요!' : Math.abs(d) <= 30 ? '📶 신호가 잡혀요' : '…치지직… 멀어요'} 주파수를 더 <b>${d < 0 ? '높게 ▲' : '낮게 ▼'}</b> 맞춰 보세요.`;
+        openRadio();
+      };
+    });
+  }
+  // ── 🎯 샌드백 훈련: 맞힐수록 바깥에서 데미지가 세져요 (최대 Lv.5)
+  function trainHit() {
+    const T = S.train; if (T.lv >= 5) { toast('💪 이미 최고 레벨이에요! (데미지 +50%)'); return; }
+    T.hits++; const need = 5 + T.lv * 3;
+    if (T.hits >= need) { T.hits = 0; T.lv++; toast(`💪 훈련 레벨 업! Lv.${T.lv} — 바깥 공격 데미지 +${T.lv * 10}%`); } else toast(`🎯 퍽! 훈련 ${T.hits}/${need}`);
+    renderBar();
+  }
+  // ── 🕹 건우 오락기: 20초 외계인 잡기
+  let game = null;
+  function openArcade() {
+    modal('🕹 건우 오락기 — 외계인 잡기', `<p>튀어나오는 <b>👽 🐶 🐍</b>를 눌러 잡으세요! <b>🗑 건우통</b>은 누르면 안 돼요 (−2). 10점 이상이면 하루 한 번 상품!</p>
+      <div class="whack-top"><span>⏱ <b id="wT">20</b></span><span>점수 <b id="wS">0</b></span><span>최고 <b>${S.best}</b></span></div>
+      <button id="wGo" class="primary">▶ 시작</button>
+      <div class="whack" id="wG">${Array.from({ length: 9 }, (_, i) => `<button data-c="${i}"></button>`).join('')}</div>`, () => {
+      const cells = [...$('wG').children];
+      cells.forEach(c => c.onpointerdown = e => { e.preventDefault(); if (!game || !c.dataset.k) return; const bad = c.dataset.k === '🗑'; game.score += bad ? -2 : 1; c.dataset.k = ''; c.textContent = bad ? '💢' : '💥'; c.className = bad ? 'bad' : 'hit'; $('wS').textContent = game.score; });
+      $('wGo').onclick = () => {
+        if (game) return; $('wGo').disabled = true; game = { score: 0, left: 20 };
+        const tick = setInterval(() => { if (!game) return clearInterval(tick); game.left--; $('wT') && ($('wT').textContent = game.left); if (game.left <= 0) end(); }, 1000);
+        const pop = () => { if (!game || !$('wG')) return; const c = cells[Math.floor(Math.random() * 9)]; if (c.dataset.k) return; const k = Math.random() < 0.18 ? '🗑' : ['👽', '🐶', '🐍'][Math.floor(Math.random() * 3)]; c.dataset.k = k; c.textContent = k; c.className = 'up'; setTimeout(() => { if (c.dataset.k === k) { c.dataset.k = ''; c.textContent = ''; c.className = ''; } }, Math.max(520, 1100 - (20 - game.left) * 25)); };
+        const spawn = setInterval(() => { if (!game) return clearInterval(spawn); pop(); if (game.left < 12) pop(); }, 560);
+        const end = () => {
+          const sc = game.score; game = null; clearInterval(tick); clearInterval(spawn); S.best = Math.max(S.best, sc);
+          let msg = `<p>🏁 점수 <b>${sc}</b>점!</p>`;
+          if (sc >= 10 && S.arcadeDay !== S.day) { S.arcadeDay = S.day; const id = DROP[Math.floor(Math.random() * DROP.length)]; S.stash.push(id); refresh(); msg += `<p>🎁 상품: <b>${ITEMS[id].emoji} ${ITEMS[id].name}</b> — 보관함에 넣었어요!</p>`; }
+          else if (sc >= 10) msg += '<p class="fnote">오늘 상품은 이미 받았어요. 내일 또 도전!</p>';
+          else msg += '<p class="fnote">10점 이상이면 상품을 받아요.</p>';
+          P.ct = Math.max(0, P.ct - 5);
+          modal('🕹 게임 끝!', msg + '<p class="fnote">😊 기분 전환 — 오염도 −5</p><button id="wAgain" class="primary">다시 하기</button>', () => $('wAgain').onclick = openArcade);
+        };
+      };
+    });
+  }
   function win() { S.over = true; modal('🚁 구조 신호!', `<p><b>${GOAL_DAYS}일</b>을 버텨 냈어요! 무전기에서 구조대 목소리가 들려요.</p><button id="bmWin" class="primary">로비로 돌아가기</button>`, () => $('bmWin').onclick = () => { close(); onWin?.(); }); }
 
   return {
-    S, openStash, openGenerator, openCraft, openMap, sleep, close,
-    start(stash) { Object.assign(S, { day: 1, power: 80, door: 100, stash: [...stash], crafted: {}, over: false, explored: false }); refresh(); },
+    S, openStash, openGenerator, openCraft, openMap, sleep, close, openGarden, openRadio, openArcade, trainHit,
+    get dmgMul() { return 1 + S.train.lv * 0.1; },
+    start(stash) { Object.assign(S, FRESH(), { stash: [...stash] }); bunker.setGarden?.(0); refresh(); },
     modal, refresh,
     addLoot(ids) { S.stash.push(...ids); refresh(); },
     useItem, count,

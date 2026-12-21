@@ -22,13 +22,14 @@ export const ITEMS = {
   pipe:    { name: '쇠파이프', emoji: '🔧', weapon: { mul: 1.8, range: 2.4 }, build: g => { cube(g, -0.4, 0, -0.4, 0.8, 8, 0.8, '#9aa4ad'); cube(g, -0.6, 7, -0.6, 1.2, 1, 1.2, '#6b757e'); cube(g, -0.6, 0, -0.6, 1.2, 1.4, 1.2, '#d0402a'); } },
   umbrella:{ name: '장우산', emoji: '☂️', weapon: { mul: 1.2, range: 2.8 }, build: g => { cube(g, -0.25, 0, -0.25, 0.5, 8, 0.5, '#2c3e50'); cube(g, -1.5, 3, -1.5, 3, 5, 3, '#e8485a'); cube(g, -0.6, 0, -0.25, 1.2, 0.5, 0.5, '#2c3e50'); } },
   hammer:  { name: '건우 망치', emoji: '🔨', weapon: { mul: 2.3, range: 2.2 }, build: g => { cube(g, -0.35, 0, -0.35, 0.7, 6, 0.7, '#8a5a34'); cube(g, -2, 6, -1, 4, 2.2, 2, '#ffc83d'); cube(g, -2.1, 6.6, -1.1, 4.2, 0.6, 2.2, '#3a2100'); } },
+  veg:     { name: '텃밭 채소', emoji: '🥬', build: g => { cube(g, -1.6, 0, -1.6, 3.2, 2.4, 3.2, '#5bd04a'); cube(g, -1, 2.4, -1, 2, 1.2, 2, '#7fe060'); cube(g, -0.4, 3.6, -0.4, 0.8, 0.8, 0.8, '#3f9a3a'); } },
   rope:    { name: '밧줄',     emoji: '🪢', build: g => { for (let i = 0; i < 4; i++) cube(g, -1.6 + (i % 2) * 0.2, i * 0.5, -1.6, 3.2, 0.5, 3.2, i % 2 ? '#c8a46a' : '#b08a52'); } },
 };
 export const WEAPONS = Object.keys(ITEMS).filter(id => ITEMS[id].weapon);
-export const ITEM_IDS = Object.keys(ITEMS).filter(id => id !== 'ration' && id !== 'map' && !ITEMS[id].weapon); // 비상식량은 벙커에서 제작, 지도·무기는 따로 배치
+export const ITEM_IDS = Object.keys(ITEMS).filter(id => id !== 'ration' && id !== 'veg' && id !== 'map' && !ITEMS[id].weapon); // 비상식량은 벙커에서 제작, 지도·무기는 따로 배치
 // 벙커에서 쓰는 효과: hp 회복, ct 오염도 변화, fuel 발전기 연료(%), food 밤마다 먹는 식량
 export const USE = {
-  can: { verb: '먹기', hp: 30, food: true }, bread: { verb: '먹기', hp: 20, food: true }, ration: { verb: '먹기', hp: 80, food: true },
+  can: { verb: '먹기', hp: 30, food: true }, bread: { verb: '먹기', hp: 20, food: true }, ration: { verb: '먹기', hp: 80, food: true }, veg: { verb: '먹기', hp: 25, food: true },
   water: { verb: '마시기', ct: -30, hp: 5 }, medkit: { verb: '치료하기', hp: 60, ct: -15 },
   gas: { verb: '발전기에 넣기', fuel: 60 }, battery: { verb: '발전기에 넣기', fuel: 25 },
 };
